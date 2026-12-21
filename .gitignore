@@ -1,0 +1,7 @@
+tools/
+src-tauri/target/
+src-tauri/gen/
+*.log
+Windows/
+*.zip
+engine/target/

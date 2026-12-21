@@ -1,0 +1,50 @@
+﻿# Astral Ledger 6.6.0 verification
+
+All saves used for tests were fixtures, generated characters or records in isolated profiles. The reference for behavior was the previous desktop preview, based on the 5.6.0 campaign rules and earlier dice fixes.
+
+| Check | Result |
+|---|---|
+| Rust WebAssembly release build and Tauri Windows release build | Passed |
+| HP management | Level 12 Rogue with CON +2 and Tough yielded 63 from dice, 111 fixed, 105 average, 144 possible. Checked modifier, override, Cancel, Apply, temporary HP and named per-level bonuses. |
+| Homebrew | Class, subclass, weapon, spell, item, species and feat created, then restored to an isolated profile at 375 and 1366 pixels. |
+| Creator and Play | Checked the equipment handoff, all 66 written Path tiers in Creator, changing Hunt archetypes and using Sword of Damocles in Play. |
+| Navigation and character creation | Checked all three main tabs, all three Details sections, three Builder modes, nine steps, Guided and Advanced, Back and Next, viewport bounds and character persistence after reload at four widths using Discord Dark and Firefly. |
+| WebAssembly tests with Node | 11 tests passed, including 6,160 Intensity comparisons over four methods, 100 coin exchanges, independent rule assertions and fixed rolls |
+| JavaScript reference comparison | 142 supplied test records and 560 generated cases. Zero rejected, zero mismatches on compared fields |
+| SQLite | Passed one-time migration, 12 MB record, failed transaction rollback, removal and reopen |
+| Desktop bridge simulation | Passed batched writes, edits during save, failed close and retry |
+| Backup and deletion | Passed campaign ID remapping, log and dice history, archive, pins, tags, deletion, restore and removal confirmation |
+| Rust folder test | Passed path restrictions, stale timestamp rejection, read/write, rename, removal and recovery copies |
+| Windows WebView2 smoke build | Started hidden, ran the engine, edited notes at close and verified the edit in both SQLite and JSON in a temporary profile |
+| Interface and file bridge simulation | Passed Firefly and Sylvia-Lynx load, switching, Foundry Actor generation, external rename, missing file prompt, recreation, competing edits, valid and invalid quick rolls |
+| Gameplay flows in the shared interface and standalone HTML | Passed at 375, 768, 1366 and 2544 CSS pixels in isolated Chromium windows |
+| Campaign rules | Exercised 66 tier views across 11 written Paths, 140 generic card records, personalized card data, disabled unfinished Paths, six Rules tabs, three main tabs, eight sheet tabs |
+| Game actions | Verified canceled and confirmed concentration replacement, Sword of Damocles, both rest lengths, Amber, Wayfinder, Ruin, Hunger, Feed, initiative, advancing a round and reopening a character |
+| PDF and ZIP | Verified PDF signatures with a test canvas in A4 and Letter formats, and ZIP signature. No physical printing |
+
+The comparison checks Intensity terms, class statistics, saving throws, skills, spell and pact slots, weapons, rest transitions, suit statistics, currency, class and Path resources, and seeded dice samples. It ignores generated IDs. The storage-filler fixture was parsed for calculations. Filling a real profile to its quota was outside this test.
+
+## Repeat locally
+
+Run from next in PowerShell with the existing project-local compiler and dependencies. Run the native smoke build only in a test session. Its executable is hidden and exits automatically. Rebuild the normal app before packaging.
+
+~~~powershell
+.\test.ps1
+node --test tests/engine.cjs tests/storage.cjs
+..\node_modules\electron\dist\electron.exe tests/smoke.cjs
+..\node_modules\electron\dist\electron.exe tests/parity.cjs
+..\node_modules\electron\dist\electron.exe tests/play.cjs
+.\native-test.ps1
+.\src-tauri\target\release\astral-ledger-preview.exe
+.\build.ps1
+node package.cjs
+..\node_modules\electron\dist\electron.exe tests/homebrew.cjs --standalone
+..\node_modules\electron\dist\electron.exe tests/layout5.cjs
+..\node_modules\electron\dist\electron.exe tests/release-ui.cjs
+..\node_modules\electron\dist\electron.exe tests/release-ui.cjs --standalone
+..\node_modules\electron\dist\electron.exe tests/play.cjs --standalone
+~~~
+
+## Limits
+
+No live Foundry import, physical phone, physical printer, long campaign, cloud sync, crash during a file write, every homebrew combination, or clean Windows installation was tested. Automated window checks verify behavior and do not certify visual appearance. The Windows package is unsigned and requires WebView2. No change was made to the separate Foundry module or any web deployment.

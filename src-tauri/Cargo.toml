@@ -1,0 +1,19 @@
+[package]
+name = "astral-ledger-preview"
+version = "6.6.0"
+edition = "2021"
+[build-dependencies]
+tauri-build = "2"
+[dependencies]
+tauri = "2"
+serde_json = "1"
+rfd = "0.15"
+
+[features]
+smoke = []
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+opt-level = 2
+strip = true

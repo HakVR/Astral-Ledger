@@ -1,0 +1,11 @@
+const fs=require('fs'),assert=require('assert/strict');
+process.chdir(__dirname+'/..');
+const read=n=>fs.readFileSync('Astral-Ledger-6.0.0-alpha.'+n+'.html','utf8');
+const before=read(4),after=read(5);
+const ids=t=>[...t.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'').matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]);
+const old=ids(before),fresh=ids(after);
+for(const id of old)assert.equal(fresh.filter(x=>x===id).length,old.filter(x=>x===id).length,id);
+const engine=t=>t.match(/window\.ledgerModule\s*=\s*[^;]+/)[0];
+assert.equal(engine(after)===engine(before),true,'engine changed');
+assert(!after.includes('previewStore'));
+console.log('Existing IDs retained:',old.length,'including styles. New IDs:',fresh.length-old.length,'Same engine.');

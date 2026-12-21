@@ -1,1 +1,49 @@
-# Astral-Ledger
+# Astral Ledger 6.6.0
+
+This Windows x64 preview uses the campaign content from 5.6.0. The Windows app and browser page run the same Rust calculations through WebAssembly. Tauri handles the Windows window and file access. On first use the Windows app copies earlier preview records into SQLite. It leaves the original 5.6.0 Electron profile separate. It does not include the missing 5.7.0 tables.
+
+## New in 6.6.0
+
+Use the arrows, mouse side buttons or Alt + Left/Right to revisit screens. Details includes Overview, Powers and Story.
+
+Open Details > Powers and expand Class levels & Intensity to change classes, method and house rules or review the calculation. Guided and Advanced now use your theme. Close older preview versions first.
+
+Creator > Advanced opens a single editor. Select a section or use Show all for the full page. Overrides keeps manual adjustments together.
+
+## Health and homebrew
+
+Builder > Creator > Class > Manage HP previews the fixed total, average, maximum rolls, bonuses and override. Apply commits and Cancel discards. A blank override restores automatic calculation. Existing characters keep their previous HP and need Tough enabled manually if applicable. For new characters the app recognizes Tough from active ability improvement feats, lineage and supported backgrounds. Use the checkbox to correct it. Prior rolled level adjustments and unlabelled bonuses share the modifier. Use named sources for custom flat or per-level effects. Avoid counting the same effect twice.
+
+In Builder choose Homebrew. A class or subclass feature can be entered on each line as level | name | description. Select each definition by name in Creator. Class templates use standard ability improvement levels and allow choices from all skills. Weapon dice use forms like 2d6. Write properties like finesse or two-handed in lowercase. Feature and spell descriptions are reference text. Special mechanics require manual tracking.
+
+Back up everyone includes the shared library. The backup can include private content from other characters. Import merges new names and keeps existing definitions. Single character files do not include that library. Linked weapons, species, classes and subclasses are edited in place with fixed names and cannot be deleted in this build. Earlier previews share storage and do not understand the new fields. Avoid reopening them on the same profile after updating.
+
+## Sheet layout
+
+Close older previews before starting 6.6.0. Versions 6.2.0 through 6.6.0 share the same preview database. Keep a separate Back up everyone file before switching versions.
+
+Open Builder and choose Play to see the compact sheet on wide windows. On narrower screens the controls stack and Skills is available in the sheet navigation. Classic sheet remains available for printing.
+
+In Builder, choose Creator and Guided. Settings, Class, Background, Species, Abilities, Skills, Equipment, Path and Review use the same character data. Open a feature or Path tier for details. The header shows usable Intensity and the Path summary includes the exact fractional value. Only unlocked Path choices are editable in this panel. The 11 written Paths have tier descriptions. Advanced includes a dedicated Overrides section.
+
+## Try it
+
+1. On Windows 10 or 11 x64, close older previews. Extract the entire ZIP. Keep WebView2Loader.dll beside Astral Ledger Preview.exe. Microsoft Edge WebView2 Runtime is required.
+2. Open Astral Ledger Preview.exe. The unsigned preview uses a separate roster. An empty profile starts with a sample character.
+3. To bring in 5.6.0 characters, use Load from file with a copy of an exported single character or an all-character backup. Avoid Foundry Actor files. Check your sheet, powers and counters before using it in play.
+4. Open Characters folder and choose Check now before closing if you need the latest JSON immediately. The folder defaults to Documents\Astral Ledger Preview\Characters. Changing the folder selects a parent for a dedicated preview subfolder.
+5. To recover a previous character, copy a file from Recovery to a separate location and use Load from file. Up to 20 previous versions per filename are retained. They contain character data, so keep the folder private.
+
+## Limits
+
+Keep 5.6.0 and your original backups. The Windows app stores data in %LOCALAPPDATA%\app.astralledger.preview\ledger.sqlite3 and waits for saves on normal close. If a save fails, check disk space and retry. If you choose to close with JSON copies pending, use Check now when the folder is available again. Forced termination can lose recent edits.
+
+Use Save > Back up everyone for characters, campaigns, session logs, dice history, pins, archive status and tags. Keep this file private. Individual JSON files contain the character only. Older backups can restore only what they recorded. Imports add copies. Deleted characters are separate from the backup. Use Save > Deleted characters to restore one before exporting. Removing it from this list leaves separate file versions and backups intact.
+
+The standalone HTML uses browser storage with browser quotas. The desktop database avoids that quota, though large rosters still need memory and disk space. Earlier previews share the JSON folder. Avoid switching back and forth because older previews cannot read updates from SQLite. File changes are checked on focus, on save, every 15 seconds while visible and on Check now. Avoid concurrent editing. The app can detect timestamp changes but cannot guarantee safety against simultaneous writes or disk failure. The preview does not update Foundry.
+
+## Source and verification
+
+The web directory can be served as static files together. The Rust host is in src-tauri. The local build.ps1 and test.ps1 use the project-local Windows GNU tools cache and locked Cargo dependencies. On another PC with a standard Windows MSVC Rust setup and Tauri build prerequisites, use cargo build --release --locked and cargo test --release --locked inside src-tauri. The smoke feature is exclusively for a hidden temporary-profile test executable. Run build.ps1 again before packaging. The JavaScript integration test uses the original project's Electron runtime with a temporary profile and fake folder bridge.
+
+The engine crate in engine/src builds for wasm32-unknown-unknown. The engine.ps1 script rebuilds web/engine.js from Rust, and web/rules.js loads the embedded binary without network access. JavaScript still handles UI events, character state, reference and class content, choice controls, Path descriptions and conditional displays, save compatibility, and export formatting. The standalone HTML embeds the engine and omits the native file bridge. Use a separate browser profile when testing alongside a browser copy of 5.6.0 because local storage keys are intentionally compatible. No speed or memory benchmarks have been taken.
