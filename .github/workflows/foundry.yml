@@ -1,0 +1,50 @@
+name: Foundry module
+on:
+  push:
+    branches: [main]
+    paths: ['foundry/**', '.github/workflows/foundry.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+concurrency:
+  group: foundry-module
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: foundry
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test actor imports, rolls and health
+        run: node --test tests/play.mjs
+      - name: Check manifest and build install ZIP
+        run: |
+          set -euo pipefail
+          version=$(jq -er .version module.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="foundry-v$version"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/hsr-path-intensity.zip"
+          jq -e --arg url "$url" '.id == "hsr-path-intensity" and .download == $url' module.json
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          zip -qr hsr-path-intensity.zip module.json scripts styles fonts lang README.md
+          unzip -tq hsr-path-intensity.zip
+      - name: Publish each Foundry version once
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Existing release preserved. Increment module.json version and download tag for a new release."
+            exit 0
+          fi
+          gh release create "$TAG" module.json hsr-path-intensity.zip --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --latest=false --title "Astral Ledger for Foundry $VERSION" \
+            --notes "Install or update Path Intensity from Foundry Setup using the manifest URL $(jq -r .manifest module.json). See https://github.com/$GITHUB_REPOSITORY/tree/$TAG/foundry for module details and compatibility."
