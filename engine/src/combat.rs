@@ -74,6 +74,137 @@ fn digits<I: Iterator<Item = char>>(it: &mut std::iter::Peekable<I>) -> String {
     }
     t
 }
+// Macros arrive with ability and proficiency tokens already resolved by quick().
+fn advanced_roll(x: &V) -> Option<V> {
+    let expr = s(&x["expr"]);
+    let faces = s(&x["reroll"]).trim();
+    if expr.len() > 512 || faces.len() > 256 {
+        return None;
+    }
+    let mut reroll = Vec::new();
+    if !faces.is_empty() {
+        for face in faces.split(',') {
+            let value = face.trim().parse::<i64>().ok()?;
+            if !(1..=1_000_000).contains(&value) {
+                return None;
+            }
+            reroll.push(value);
+        }
+    }
+    let explode = yes(&x["explode"]);
+    let critical = yes(&x["crit"]);
+    let maximize = critical && x["critRule"] == "max";
+    let twice = critical && x["critRule"] == "total";
+    let extra = critical && !maximize && !twice;
+    let clean = expr.replace('−', "-").to_ascii_lowercase();
+    let mut it = clean.chars().filter(|c| !c.is_whitespace()).peekable();
+    let mut total = 0i64;
+    let mut parts = vec![];
+    let mut budget = 10_000usize;
+    let mut capped = false;
+    while let Some(ch) = it.peek().copied() {
+        if matches!(ch, '-' | '+') {
+            it.next();
+        } else if !parts.is_empty() {
+            return None;
+        }
+        let (sign, prefix) = if ch == '-' {
+            (-1, "−")
+        } else {
+            (1, if parts.is_empty() { "" } else { "+ " })
+        };
+        let first = digits(&mut it);
+        if it.next_if_eq(&'d').is_none() {
+            let flat = first.parse::<i64>().ok()?;
+            if flat > 1_000_000_000 {
+                return None;
+            }
+            total += sign * flat;
+            parts.push(format!("{prefix}{flat}"));
+            continue;
+        }
+        let sides = digits(&mut it).parse::<i64>().ok()?;
+        let base = if first.is_empty() {
+            1
+        } else {
+            first.parse::<i64>().ok()?
+        };
+        if !(1..=1_000_000).contains(&sides) || !(1..=1000).contains(&base) {
+            return None;
+        }
+        let count = if extra { base * 2 } else { base };
+        budget = budget.checked_sub(count as usize)?;
+        let mut shown = vec![];
+        for idx in 0..count {
+            let mut chain = vec![];
+            for step in 0..=20 {
+                let original = die(sides);
+                let retry = reroll.contains(&original);
+                let kept = if retry { die(sides) } else { original };
+                total += sign * kept;
+                if idx < 20 {
+                    chain.push(if retry {
+                        format!("{original}→{kept}")
+                    } else {
+                        kept.to_string()
+                    });
+                }
+                if !explode || kept != sides || sides == 1 {
+                    break;
+                }
+                if step == 20 {
+                    capped = true;
+                }
+            }
+            if idx < 20 {
+                shown.push(chain.join("! + "));
+            }
+        }
+        if count > 20 {
+            shown.push(format!("… {} more", count - 20));
+        }
+        parts.push(format!("{prefix}{count}d{sides} ({})", shown.join(", ")));
+        if maximize {
+            total += sign * base * sides;
+            parts.push(format!(
+                "{} {} max",
+                if sign < 0 { "−" } else { "+" },
+                base * sides
+            ));
+        }
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    let mut detail = parts.join(" ");
+    if twice {
+        total *= 2;
+        detail = format!("({detail}) × 2");
+    }
+    if capped {
+        detail.push_str(" (explosion limit reached)");
+    }
+    Some(json!({"total":total,"detail":detail}))
+}
+
+fn impact(x: &V) -> V {
+    let raw = n(&x["amount"]).max(0);
+    let amount = match s(&x["defense"]) {
+        "resist" => raw / 2,
+        "immune" => 0,
+        "vulnerable" => raw.saturating_mul(2),
+        _ => raw,
+    };
+    let hp = n(&x["hp"]).max(0);
+    let temp = n(&x["temp"]).max(0);
+    let max = n(&x["max"]);
+    let used = temp.min(amount);
+    let lost = hp.min(amount - used);
+    let overflow = amount - used - lost;
+    json!({"amount":amount,"fromTemp":used,"hpTemp":temp-used,"hpCur":hp-lost,
+           "lost":lost,"overflow":overflow,"massive":max>0 && overflow>=max})
+}
+
 fn rest(x: &V) -> V {
     let long = x["kind"] == "long";
     let l = n(&x["L"]);
@@ -274,6 +405,10 @@ pub fn run(op: &str, x: &V) -> V {
     let amount = n(&x["amount"]);
     match op {
         "roll" => roll(s(x), false),
+        "advancedRoll" => advanced_roll(x).unwrap_or_else(
+            || json!({"total":0,"detail":"","error":"Invalid dice formula or reroll faces"}),
+        ),
+        "impact" => impact(x),
         "damageRoll" => {
             let mut result = roll(s(&x["expr"]), yes(&x["crit"]));
             result["total"] = json!(n(&result["total"]).max(0));

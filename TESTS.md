@@ -1,3 +1,7 @@
+## 6.7.0 gameplay verification
+
+18 Node engine and dice checks, two native storage tests, 560 generated parity cases and the temporary-profile native save-on-close check passed. Electron suites passed for health-dice, foundry, play, navigation, homebrew, HP, themes, release UI and generated smoke profiles. Run smoke.cjs with --generated for synthetic data. No live worlds or saves used. Foundry integration tests use mocks. Earlier performance measurements below apply to their original versions.
+
 # Astral Ledger 6.6.2 verification
 
 ## Windows performance

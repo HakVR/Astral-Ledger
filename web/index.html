@@ -2943,7 +2943,24 @@ input.combo[aria-expanded="true"]{background-image:url("data:image/svg+xml,%3Csv
  #shEdit.adv .wz-step{grid-column:1;padding:12px}
 }
 </style>
-</head>
+<style>
+#healthTools{color:var(--dd-red-hi);background:none;border:0;text-decoration:underline;text-underline-offset:2px;cursor:pointer;font:inherit;font-size:.7rem;font-weight:600;padding:0 3px}
+#shSheet .dd-hp[data-health="Bloodied"] #hpCur{color:#e29c40}
+#shSheet .dd-hp:is([data-health="Near death"],[data-health="Down"]) #hpCur{color:#ed6870;font-weight:bold}
+#shSheet .dd-hp[data-health]:not([data-health=""]){box-shadow:inset 0 -3px var(--dd-red)}
+.combat-tools{display:grid;gap:12px;line-height:1.45;overflow-wrap:anywhere}
+.ct-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.combat-tools :is(input:not([type=checkbox]),select,textarea),.qr-form select{display:block;box-sizing:border-box;width:100%;min-width:0;background:var(--opt-bg);color:var(--text);padding:9px;border-radius:7px;border:1px solid var(--line-strong);font:inherit}
+.combat-tools label{display:block;min-width:0;margin:5px 0}
+.combat-tools output{white-space:pre-line;background:var(--dd-box,var(--opt-bg));padding:12px;border-left:3px solid var(--dd-red,currentColor);border-radius:6px}
+.combat-tools summary{cursor:pointer;font-weight:600;padding:8px 0}
+.combat-tools details{border-top:1px solid var(--line-strong)}
+.combat-tools small{opacity:.84}
+#rollCard{max-height:80vh;overflow:auto;overflow-wrap:anywhere}
+#rcBtns{flex-wrap:wrap}
+.qr-form input[type=checkbox]{width:auto;min-height:auto}
+@media(max-width:450px){.ct-grid{grid-template-columns:1fr;gap:0}}
+</style></head>
 <body class="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
@@ -3140,11 +3157,11 @@ input.combo[aria-expanded="true"]{background-image:url("data:image/svg+xml,%3Csv
               <div class="hp-row">
                 <label class="hp-cell"><span class="dl">Current</span><input id="hpCur" type="number" inputmode="numeric"></label>
                 <span class="hp-slash">/</span>
-                <div class="hp-cell"><span class="dl">Max</span><b id="hpMaxOut">0</b></div>
+                <div class="hp-cell"><button type="button" id="healthTools" title="Health, typed damage and history" aria-label="Health, damage and history">Max ▾</button><b id="hpMaxOut">0</b></div>
                 <label class="hp-cell"><span class="dl">Temp</span><input id="hpTemp" type="number" inputmode="numeric" min="0"></label>
               </div>
               <div class="hp-adj">
-                <input id="hpAmt" type="number" inputmode="numeric" min="0" placeholder="Amount" aria-label="Heal or damage amount">
+                <input id="hpAmt" max="99999" type="number" inputmode="numeric" min="0" placeholder="Amount" aria-label="Heal or damage amount">
                 <button type="button" class="dd-btn green" id="hpHeal">Heal</button>
                 <button type="button" class="dd-btn red" id="hpDmg">Damage</button>
               </div>
@@ -3649,7 +3666,7 @@ input.combo[aria-expanded="true"]{background-image:url("data:image/svg+xml,%3Csv
   <div class="rc-main"><div class="rc-die" id="rcDie" aria-hidden="true"><span></span></div><b class="rc-total" id="rcTotal"></b><span class="rc-detail" id="rcDetail"></span></div>
   <div class="rc-fx" id="rcFx" hidden></div>
   <div class="rc-btns" id="rcBtns"></div>
-  <div class="rc-opts"><label><span class="sr-only">Dice style</span><select id="diceStyle" aria-label="Dice style"><option value="theme">Theme dice</option><option value="gold">Gold</option><option value="obsidian">Obsidian</option><option value="crystal">Crystal</option><option value="neon">Neon</option><option value="bone">Bone</option><option value="blood">Bloodstone</option></select></label><label class="rc-priv"><input type="checkbox" id="rollPriv"> DM only</label></div>
+  <div class="rc-opts"><label><span class="sr-only">Dice style</span><select id="diceStyle" aria-label="Dice style"><option value="theme">Theme dice</option><option value="gold">Gold</option><option value="obsidian">Obsidian</option><option value="crystal">Crystal</option><option value="neon">Neon</option><option value="bone">Bone</option><option value="blood">Bloodstone</option></select></label><label class="rc-priv"><input type="checkbox" id="localDice"> Private</label><label class="rc-priv"><input type="checkbox" id="rollPriv"> DM only</label></div>
   <ol class="rc-hist" id="rcHist" hidden></ol>
 </div>
 
@@ -5421,7 +5438,7 @@ function launchLedger(localStorage) {
       method: 'array',
       base: { STR: 15, DEX: 13, CON: 14, INT: 8, WIS: 12, CHA: 10 },
       bonus: { STR: 2, DEX: 0, CON: 1, INT: 0, WIS: 0, CHA: 0 },
-      startIdx: 0, hdOverride: {}, hpBonus: 0, hpMaxOverride: null, hpCur: null, hpTemp: 0, hdSpent: {}, hpSources:[], toughMode:'auto',
+      ...healthOptions({}), startIdx: 0, hdOverride: {}, hpBonus: 0, hpMaxOverride: null, hpCur: null, hpTemp: 0, hdSpent: {}, hpSources:[], toughMode:'auto',
       acOverride: null, shield: false, inspiration: false,
       saveProf: null,
       skills: { Athletics: 1, Intimidation: 1, Perception: 1, Survival: 1 },
@@ -5452,7 +5469,7 @@ function launchLedger(localStorage) {
       background: str(b.background, ''), alignment: ALIGNMENTS.includes(b.alignment) ? b.alignment : '', xp: num(b.xp, 0, 9999999, 0),
       method: ['array', 'pointbuy', 'manual'].includes(b.method) ? b.method : 'manual',
       base: {}, bonus: {},
-      startIdx: num(b.startIdx, 0, 20, 0), hdOverride: {}, hpBonus: num(b.hpBonus, -99, 999, 0),
+      ...healthOptions(b), startIdx: num(b.startIdx, 0, 20, 0), hdOverride: {}, hpBonus: num(b.hpBonus, -99, 999, 0),
       hpMaxOverride: nn(b.hpMaxOverride) === null ? null : num(b.hpMaxOverride, 1, 9999, null),
       hpSources:list(b.hpSources,s=>({name:str(s.name,'').slice(0,60),amount:num(s.amount,-99,999,0),perLevel:!!s.perLevel})).slice(0,20),
       toughMode:['auto','on','off'].includes(b.toughMode)?b.toughMode:'off',
@@ -5486,7 +5503,7 @@ function launchLedger(localStorage) {
         const scrap = {}; SCRAP_TIERS.forEach(([k]) => { scrap[k] = num(sv.scrap && sv.scrap[k], 0, 99999, 0); });
         return { on: !!sv.on, air: typeof sv.air === 'number' && isFinite(sv.air) ? Math.max(0, Math.min(99, sv.air)) : null, parts, scrap };
       })(),
-      qr: list(b.qr, x => ({ id: rid(x), n: str(x.n, '').slice(0, 40), f: str(x.f, '').slice(0, 80) })).slice(0, 24),
+      qr: list(b.qr, x => ({ id: rid(x), n: str(x.n, '').slice(0, 40), f: str(x.f, '').slice(0, 80),explode:x.explode===true,reroll:str(x.reroll,'').slice(0,80) })).slice(0, 24),
       taste: str(b.taste, '').slice(0, 120),   // what a Voracity Pathstrider has Tasted
       // Every Path resource counter (Amber, Focus, Damocles, Comedic Timing, Disguise Self and the rest), so none reset on reload
       res: (() => { const o = {}; if (b.res && typeof b.res === 'object' && !Array.isArray(b.res)) Object.keys(b.res).slice(0, 60).forEach(k => { if (!/^[a-zA-Z]{1,20}$/.test(k)) return; const v = num(b.res[k], 0, 999, null); if (v !== null) o[k] = v; }); return o; })(),
@@ -6132,6 +6149,11 @@ function launchLedger(localStorage) {
       suitSpeed:b.suit?.on?suitInfo(b).speedMod:0,sa:state.saveAbility,
       weight:b.items.reduce((sum,it)=>sum+(it.qty||0)*(it.wt||0),0)
     });
+    if(b.hpReduction){
+      d.fullMax=d.hpMax;
+      d.hpMax=Math.max(d.fullMax?1:0,d.fullMax-b.hpReduction);
+      d.hpCur=Math.min(d.hpMax,d.hpCur);
+    }
     const spell=spellInfo(rows,d.m,d.pb);
     spell.casters.forEach(x=>{
       x.r=rows.find(r=>r.i===x.r.i);
@@ -6545,6 +6567,10 @@ function launchLedger(localStorage) {
     $('#shInsp').setAttribute('aria-label', `Heroic inspiration, ${b.inspiration ? 'on' : 'off'}`);
     flashInput($('#hpCur'), d.L ? d.hpCur : '');
     $('#hpMaxOut').textContent = d.hpMax;
+    const condition=hpStatus(d.hpCur,d.hpMax);
+    $('#hpCur').closest('.dd-hp').dataset.health=condition;
+    $('#hpCur').title=condition;
+    $('#healthTools').textContent=(condition||'Max')+(b.hpReduction?' ↓':'')+' ▾';
     setVal($('#hpTemp'), b.hpTemp || '');
     $('#deathBox').hidden = !(d.L && d.hpCur <= 0);
     ['S', 'F'].forEach(t => {
@@ -8764,16 +8790,23 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     const fx = atk && (die === 20 || die === 1) ? critEffect(atk, die === 20) : null;
     showRoll({label,total,detail,nat,redo:{kind:'d20',label,mod,atk},face:die,fx});
   }
-  function rollDamage(label, expr, crit) {
-    const r=rules('damageRoll',{expr:String(expr||''),crit:!!crit});
+  function rollDamage(label, expr, crit, opts={}) {
+    const critRule=state.build.critRule||'double';
+    const numeric=String(expr||'').replace(new RegExp('\\b('+DMG_TYPES.join('|')+'|damage)\\b','gi'),'').trim();
+    const r=crit&&critRule!=='double'?rules('advancedRoll',{expr:numeric,crit,critRule}):rules('damageRoll',{expr:String(expr||''),crit:!!crit});
+    if(r.error){toast('This damage needs a numeric dice formula for this critical rule.');return}
     if (!r.detail) { toast('No dice found in that damage'); return; }
     showRoll({ label: `${label}${crit ? ' (critical)' : ''}`, total: Math.max(0, r.total), detail: r.detail, nat: '', redo: { kind: 'dmg', label, expr }, face: Math.max(0, r.total) });
   }
   function showRoll(r) {
     lastRoll = r;
+    r.owner=roster.active;
     const who = state.name.trim() || 'Unnamed character';
     const priv = $('#rollPriv').checked;
-    rollHist.unshift({ who, label: r.label, total: r.total, detail: r.detail, nat: r.nat, t: Date.now() });
+    r.who=who;
+    r.private=$('#localDice').checked;
+    if(!r.private){
+    rollHist.unshift({ owner:roster.active,who, label: r.label, total: r.total, detail: r.detail, nat: r.nat, t: Date.now() });
     recordRoll(r);
     slog('roll', r.label, { v: r.total, d: String(r.detail || '').slice(0, 160), n: r.nat || '' });
     if (rollHist.length > 30) rollHist.pop();
@@ -8783,15 +8816,16 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
       if (cp.log.length > 600) cp.log.length = 600;
     });
     storeCamps();
-    $('#rcLabel').textContent = `${who}: ${r.label}${priv ? ' (DM only)' : ''}`;
+    }
+    $('#rcLabel').textContent = `${who}: ${r.label}${r.private?' (private)':priv ? ' (DM only)' : ''}`;
     spinDie(r.face != null ? r.face : r.total);
     const tot = $('#rcTotal'); tot.textContent = r.total; tot.className = 'rc-total' + (r.nat ? ' ' + r.nat : '');
     $('#rcDetail').textContent = r.detail + (r.nat === 'crit' ? '. Natural 20!' : r.nat === 'fumble' ? '. Natural 1.' : '');
     paintFx(r.fx || null);
-    $('#rcBtns').innerHTML = (r.redo.kind === 'aha' || r.redo.kind === 'chorus' ? '<button type="button" data-rc="again">Roll again</button>' : r.redo.kind === 'd20' || r.redo.kind === 'q'
+    $('#rcBtns').innerHTML = (r.redo.kind === 'pool' || r.redo.kind === 'aha' || r.redo.kind === 'chorus' ? '<button type="button" data-rc="again">Roll again</button>' : r.redo.kind === 'd20' || r.redo.kind === 'q'
       ? '<button type="button" data-rc="adv">Advantage</button><button type="button" data-rc="dis">Disadvantage</button><button type="button" data-rc="again">Roll again</button>'
       : '<button type="button" data-rc="again">Roll again</button><button type="button" data-rc="crit">Critical</button>') +
-      `<button type="button" data-rc="hist">${$('#rcHist').hidden ? 'History' : 'Hide history'}</button><button type="button" data-rc="stats">Dice stats</button>`;
+      `<button type="button" data-rc="copy">Copy for Discord</button><button type="button" data-rc="hist">${$('#rcHist').hidden ? 'History' : 'Hide history'}</button><button type="button" data-rc="stats">Dice stats</button>`;
     paintRollHist();
     $('#rollCard').hidden = false;
     const card = $('#rollCard');
@@ -8802,20 +8836,27 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     rcTimer = setTimeout(() => { if ($('#rcHist').hidden) $('#rollCard').hidden = true; }, 12000);
   }
   function paintRollHist() {
-    $('#rcHist').innerHTML = rollHist.map(x => `<li><span>${esc(x.label)}</span><b>${x.total}</b></li>`).join('');
+    $('#rcHist').innerHTML = rollHist.filter(x=>x.owner===roster.active).map(x => `<li><span>${esc(x.label)}</span><b>${x.total}</b></li>`).join('');
   }
   $('#rollCard').addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t || !lastRoll) return;
     if (t.id === 'rollClose') { $('#rollCard').hidden = true; return; }
     const a = t.dataset.rc, r = lastRoll.redo;
+    if (a === 'copy') {
+      const l=lastRoll;
+      const msg=('**'+l.who+' · '+l.label+'** — **'+l.total+'**\n'+l.detail+(l.fx?'\n'+l.fx.name+' — '+l.fx.text:'')).replace(/@/g,'@\u200b');
+      copyText(msg.length>1990?msg.slice(0,1988)+'…':msg,'Copied for Discord');return;
+    }
     if (a === 'hist') { $('#rcHist').hidden = !$('#rcHist').hidden; t.textContent = $('#rcHist').hidden ? 'History' : 'Hide history'; clearTimeout(rcTimer); return; }
     if (a === 'stats') { $('#rollCard').hidden = true; openDiceStats(); return; }
     if (a === 'fx') { if (lastRoll.fx) { const fx = critEffect(lastRoll.fx.atk, lastRoll.fx.crit, lastRoll.fx.name); if (fx) { lastRoll.fx = fx; paintFx(fx); } } clearTimeout(rcTimer); return; }
+    if (r.kind==='pool') {rollQuick(r.label,r.expr,'',r.options);return}
     if (r.kind === 'd20') d20(r.label, r.mod, a === 'adv' ? 'adv' : a === 'dis' ? 'dis' : '', r.atk);
     else if (r.kind === 'q') rollQuick(r.label, r.expr, a === 'adv' ? 'adv' : a === 'dis' ? 'dis' : '');
     else if (r.kind === 'aha') rollAha();
     else if (r.kind === 'chorus') rollChorus();
-    else rollDamage(r.label, r.expr, a === 'crit');
+    else if(r.kind==='quickDamage'&&a!=='crit')rollQuick(r.label,r.expr,'');
+    else rollDamage(r.label, r.resolved||r.expr, a === 'crit');
   });
   /* ---------- Critical hit and fumble tables ---------- */
   // [tone, name, effect]; tone f = funny, d = dramatic. A house rule: the DM has the final say.
@@ -9071,19 +9112,25 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     const {L,m,pb}=derived(lastCalc||compute(currentMk()));
     return rules('quick',{expr,L,m,pb});
   }
-  function rollQuick(label,expr,mode) {
+  function rollQuick(label,expr,mode,options={}) {
     const {expr:e,rest,check}=quickFormula(expr)||{};
     if (!e) { toast('Use dice, modifiers, plus and minus, for example 2d6+STR.'); return; }
+    const formula=expr===e?'':expr+' → ';
+    if(options.explode||options.reroll){
+      const r=rules('advancedRoll',{expr:e,explode:!!options.explode,reroll:options.reroll||''});
+      if(r.error){toast('Check this formula and reroll faces.');return}
+      showRoll({label,total:r.total,detail:formula+r.detail,nat:'',redo:{kind:'pool',label,expr,options},face:r.total});return;
+    }
     if (!check) {
       const r = rollExpr(e);
-      showRoll({ label, total: r.total, detail: r.detail, nat: '', redo: { kind: 'dmg', label, expr: e }, face: r.total });
+      showRoll({ label, total: r.total, detail: formula+r.detail, nat: '', redo: { kind: 'quickDamage', label, expr, resolved:e }, face: r.total });
       return;
     }
 
     const {a,b2,die,ex,nat,total}=checkRoll(mode);
     const r = rollExpr(rest);
     const detail = (mode ? `d20 (${a}, ${b2}, ${mode === 'adv' ? 'advantage' : 'disadvantage'})` : `d20 (${a})`) + (r.detail ? ` ${/^[−-]/.test(r.detail) ? r.detail : '+ ' + r.detail}` : '') + (ex ? ` − ${ex} (exhaustion)` : '');
-    showRoll({label,total:total+r.total,detail,nat,redo:{kind:'q',label,expr},face:die});
+    showRoll({label,total:total+r.total,detail:formula+detail,nat,redo:{kind:'q',label,expr},face:die});
   }
   function paintQuickRolls() {
     const qr = state.build.qr || [];
@@ -9095,7 +9142,7 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     swapHTML($('#qrList'), 
       qr.map(x => `<span class="qr-item"><button type="button" class="qr-btn" data-qr="${x.id}" data-k="qr-${x.id}" title="Roll ${esc(x.f)}"><b>${esc(x.n || 'Roll')}</b><small>${esc(x.f)}</small></button>` +
         (qrEditing ? `<button type="button" class="qr-x" data-qre="${x.id}" aria-label="Edit ${esc(x.n)}">✎</button><button type="button" class="qr-x" data-qrd="${x.id}" aria-label="Remove ${esc(x.n)}">×</button>` : '') + '</span>').join('') +
-      (qr.length < 24 ? `<button type="button" class="qr-add" id="qrAdd" data-k="qr-add" title="Pin rolls you use a lot, like Sneak Attack 3d6">${qr.length ? '+ Add a roll' : '+ Pin a quick roll'}</button>` : ''));
+      (qr.length < 24 ? `<button type="button" class="qr-add" id="qrAdd" data-k="qr-add" title="Pin rolls you use a lot, like Sneak Attack 3d6">${qr.length ? '+ Add a roll' : '+ Pin a quick roll'}</button>` : '')+'<button type="button" class="qr-add" id="diceOptions">Dice options</button><button type="button" class="qr-add" id="hpOptions">Health &amp; damage</button>');
   }
   function qrPresets() {
     const L = (lastCalc && lastCalc.total) || 1, rows = state.classes.map(x => String(x.name || '').toLowerCase());
@@ -9116,13 +9163,17 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
       html: `<div class="qr-form"><div class="qr-presets">${cur ? '' : qrPresets().map(([n, f]) => `<button type="button" class="th-chip" data-qrp="${esc(f)}" data-qrn="${esc(n)}">${esc(n)}</button>`).join('')}</div>` +
         `<label>Name<input id="qrName" maxlength="40" value="${cur ? esc(cur.n) : ''}" placeholder="Sneak Attack"></label>` +
         `<label>Dice<input id="qrForm" maxlength="80" value="${cur ? esc(cur.f) : ''}" placeholder="3d6" autocomplete="off" spellcheck="false"></label>` +
-        '<p class="qr-tokens">Write dice like <code>3d6</code> or <code>1d20+5</code>. Add <code>STR</code> <code>DEX</code> <code>CON</code> <code>INT</code> <code>WIS</code> <code>CHA</code>, <code>PB</code> or <code>LVL</code> and they fill in from this character. A roll with a d20 gets advantage and disadvantage buttons.</p></div>',
+        '<label>Reroll faces once<input id="qrRetry" maxlength="80" placeholder="e.g. 1, 2"></label><label><input id="qrExplode" type="checkbox"> Explode maximum faces</label><p class="qr-tokens">Using either option makes this a dice pool, including d20s. Pools skip advantage, exhaustion and critical buttons. Explosions stop at 20 extra rolls per die.</p><p class="qr-tokens">Write dice like <code>3d6</code> or <code>1d20+5</code>. Add <code>STR</code> <code>DEX</code> <code>CON</code> <code>INT</code> <code>WIS</code> <code>CHA</code>, <code>PB</code> or <code>LVL</code> and they fill in from this character. A roll with a d20 gets advantage and disadvantage buttons.</p></div>',
       actions: [{ label: cur ? 'Save' : 'Add roll', fn: () => {
         const n = ($('#qrName').value || '').trim().slice(0, 40), f = ($('#qrForm').value || '').trim().slice(0, 80);
         if (!quickFormula(f)) { toast('Use dice, modifiers, plus and minus, for example 2d6+STR.'); $('#qrForm').focus(); return true; }
-        if (cur) { cur.n = n || f; cur.f = f; } else list.push({ id: uid(), n: n || f, f });
+        const reroll=$('#qrRetry').value.trim(),explode=$('#qrExplode').checked;
+        if(reroll&&reroll.split(',').some(x=>!/^\d+$/.test(x.trim())||+x<1||+x>1000000)){toast('Use positive die faces separated by commas.');$('#qrRetry').focus();return true}
+        const values={n:n||f,f,reroll,explode};
+        if(cur)Object.assign(cur,values);else list.push({id:uid(),...values});
         render(); toast(cur ? 'Quick roll saved' : `Pinned ${n || f}`);
       } }] });
+    $('#qrRetry').value=cur?.reroll||'';$('#qrExplode').checked=!!cur?.explode;
     setTimeout(() => { const el = $(cur ? '#qrForm' : '#qrName'); if (el) el.focus(); }, 30);
   }
   $('#infoBody').addEventListener('click', e => {
@@ -9133,10 +9184,19 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
   });
   $('#qrPanel').addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
+    if(t.id==='hpOptions'){healthPanel();return}
+    if(t.id==='diceOptions'){
+      showInfo({title:'Dice options',kicker:state.name||'Character',html:`<div class="combat-tools"><label>Critical damage<select id="criticalChoice"><option value="double">Double the dice</option><option value="max">Roll once + maximum dice</option><option value="total">Double the total, including modifiers</option></select></label>
+      <label><input type="checkbox" id="privateChoice"> Private rolls on this device</label>
+      <small>Private rolls skip roll history, dice stats and campaign logs for all characters. Copy for Discord only puts the result on your clipboard. DM only keeps the existing campaign log filter.</small>
+      <p>Use Add a roll to pin a formula, reroll faces or enable exploding dice.</p></div>`,
+      actions:[{label:'Save options',fn:()=>{state.build.critRule=$('#criticalChoice').value;$('#localDice').checked=$('#privateChoice').checked;saveDice();render()}}]});
+      $('#criticalChoice').value=state.build.critRule||'double';$('#privateChoice').checked=$('#localDice').checked;return;
+    }
     if (t.id === 'qrEdit') { qrEditing = !qrEditing; paintQuickRolls(); return; }
     if (t.id === 'qrAdd') { qrDialog(''); return; }
     const list = state.build.qr || [];
-    if (t.dataset.qr) { const x = list.find(q => q.id === t.dataset.qr); if (x) rollQuick(x.n || 'Quick roll', x.f, ''); return; }
+    if (t.dataset.qr) { const x = list.find(q => q.id === t.dataset.qr); if (x) rollQuick(x.n || 'Quick roll', x.f, '',x); return; }
     if (t.dataset.qre) { qrDialog(t.dataset.qre); return; }
     if (t.dataset.qrd) { state.build.qr = list.filter(q => q.id !== t.dataset.qrd); render(); toast('Quick roll removed'); }
   });
@@ -9391,12 +9451,109 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     render();
     if (scrollTo) { const t = $('#' + scrollTo); if (t) t.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' }); }
   }
+  // Combat options are per character. Old records have no optional effects enabled.
+  function healthOptions(b) {
+    return {
+      hpReduction: Math.max(0,Math.min(9999,parseInt(b.hpReduction,10)||0)),
+      injuries: Array.isArray(b.injuries)?b.injuries.filter(t=>typeof t==='string').slice(0,20).map(t=>t.slice(0,100)):[],
+      injuryRule:b.injuryRule===true, massiveRule:b.massiveRule===true,
+      damageDefenses:Object.fromEntries(Object.entries(b.damageDefenses||{}).filter(([k,v])=>k!=='untyped'&&/^[a-z]{1,20}$/.test(k)&&['resist','immune','vulnerable'].includes(v)).slice(0,20)),
+      critRule:['max','total'].includes(b.critRule)?b.critRule:'double'
+    };
+  }
+  function hpStatus(h,m){
+    return !m?'':h<=0?'Down':h<=m/4?'Near death':h<=m/2?'Bloodied':'';
+  }
+  function healthPanel(){
+    const b=state.build, owner=roster.active, profile=healthOptions(b);
+    const types='untyped acid bludgeoning cold fire force lightning necrotic piercing poison psychic radiant slashing thunder'.split(' ');
+    const modes={normal:'Normal',resist:'Resistant · half',immune:'Immune · zero',vulnerable:'Vulnerable · double'};
+    const option=(k,v)=>'<option value="'+k+'">'+esc(v)+'</option>';
+    const log=loadSlog(owner).filter(x=>['dmg','heal','health'].includes(x.k)).slice(0,30);
+    const before=curHP(), temp=b.hpTemp||0, cap=maxHP(), full=lastDerived.fullMax??cap;
+    let undo=healthUndo?.b===b && healthUndo.after===healthKey(b)?healthUndo:null;
+    const acts=[{label:'Apply',fn:()=>apply(false)},{label:'Save settings',fn:()=>apply(true)}];
+    if(undo)acts.push({label:'Undo last HP change',fn:()=>{
+      if(b!==state.build||healthKey(b)!==undo.after)return;
+      Object.assign(b,undo.before);healthUndo=null;lastChangeAt=0;
+      slog('health','Undid last HP adjustment.');render();
+    }});
+    showInfo({title:'Health & damage',kicker:state.name||'Character',meta:before+' / '+cap+' HP  ·  '+temp+' temporary',actions:acts,
+      html:`<div class="combat-tools">
+      <div class="ct-grid"><label>Action<select id="ctAction"><option value="damage">Damage</option><option value="heal">Heal</option></select></label>
+      <label>Amount<input id="ctValue" type="number" min="1" max="99999" placeholder="0" value="${Math.min(99999,Math.max(0,$('#hpAmt').valueAsNumber||0))||''}"></label></div>
+      <div class="ct-grid" id="ctKinds"><label>Damage type<select id="ctType">${types.map(t=>option(t,t[0].toUpperCase()+t.slice(1))).join('')}</select></label>
+      <label>Defense<select id="ctMode">${Object.entries(modes).map(([k,v])=>option(k,v)).join('')}</select></label></div>
+      <output id="ctResult" aria-live="polite"></output>
+      <small>Defenses are saved by type. Quick Damage stays untyped. Notes on your sheet are for reference only.</small>
+      <details><summary>Defenses & maximum HP</summary><p id="ctList"></p>
+      <label>Maximum HP reduction (base ${full})<input id="ctReduce" type="number" min="0" max="${Math.max(0,full-1)}" value="${Math.min(profile.hpReduction,Math.max(0,full-1))}"></label>
+      <small>Clearing a reduction restores capacity without healing.</small></details>
+      <details><summary>House rules & injuries (${profile.injuries.length})</summary>
+      <label><input id="ctMassive" type="checkbox" ${profile.massiveRule?'checked':''}> Mark three death failures if overflow reaches maximum HP</label>
+      <label><input id="ctInjury" type="checkbox" ${profile.injuryRule?'checked':''}> Record an injury when dropped to zero</label>
+      <label>Lingering injuries · one per line<textarea rows="3" maxlength="2020" id="ctNotes">${esc(profile.injuries.join('\n'))}</textarea></label>
+      <small>Up to 20 notes, 100 characters each. Automatic injuries are reminders for the DM.</small></details>
+      <details><summary>Recent health changes</summary>${log.map(x=>'<p><small>'+esc(new Date(x.t).toLocaleString())+'</small><br>'+esc(x.x)+'</p>').join('')||'<p>No changes yet.</p>'}</details></div>`});
+    const input=$('#ctValue'), type=$('#ctType'), defense=$('#ctMode'), reduction=$('#ctReduce');
+    function preview(){
+      const healMode=$('#ctAction').value==='heal', amount=Number(input.value), max=Math.max(full?1:0,full-Number(reduction.value));
+      const hp=Math.max(0,Math.min(before,max)), mode=profile.damageDefenses[type.value]||'normal';
+      $('#ctKinds').hidden=healMode;
+      $('#ctList').textContent=Object.entries(profile.damageDefenses).map(([k,v])=>k+' · '+modes[v]).join(' / ')||'No typed defenses saved.';
+      const hit=rules('impact',{amount,hp,temp,max,defense:mode});
+      const end=healMode?rules('heal',{amount,hp,max}).hpCur:hit.hpCur;
+      $('#ctResult').textContent=!reduction.validity.valid?'Check the reduction.':!amount||!input.validity.valid?'Enter an amount · maximum '+max+' HP':
+        (healMode?'Healing +'+(end-hp)+' · '+Math.max(0,amount-(end-hp))+' excess':
+        amount+' '+type.value+' → '+hit.amount+' damage · '+hit.fromTemp+' temp · '+hit.lost+' HP'+(hit.overflow?' · '+hit.overflow+' overflow':'')+
+        (hit.massive&&$('#ctMassive').checked?' · Massive damage — three failures':'')+
+        (hp>0&&end===0&&$('#ctInjury').checked?' · Injury recorded':''))+'\n'+before+' → '+end+' / '+max+' HP  '+hpStatus(end,max);
+      return {healMode,amount,hit,max,hp,mode};
+    }
+    function apply(settings){
+      if(b!==state.build||owner!==roster.active)return;
+      if(!reduction.reportValidity())return true;
+      const {healMode,amount,hit,max,hp,mode}=preview();
+      if(!settings&&(!amount||!input.reportValidity())){input.focus();return true}
+      const notes=$('#ctNotes').value.split('\n').map(x=>x.trim()).filter(Boolean);
+      if(notes.length>20||notes.some(x=>x.length>100)){toast('Use up to 20 injuries of 100 characters each.');return true}
+      if(!settings&&!healMode&&hp>0&&!hit.hpCur&&$('#ctInjury').checked&&notes.length>=20){toast('Resolve an injury before adding another.');return true}
+      const snapshot=healthSnapshot(b);
+      Object.assign(b,{damageDefenses:profile.damageDefenses,hpReduction:Number(reduction.value),massiveRule:$('#ctMassive').checked,injuryRule:$('#ctInjury').checked,injuries:notes});
+      if(cap!==max){b.hpCur=hp;slog('health','Maximum HP '+cap+' → '+max+'. Current HP '+hp+'.')}
+      if(!settings){
+        if(healMode)heal(amount,hp,max);
+        else if(hit.amount)damage(hit.amount,hp,max,type.value+' · '+modes[mode]+' ('+amount+')');
+        else slog('dmg',amount+' '+type.value+' · '+modes[mode]+' · 0 damage.');
+        $('#hpAmt').value='';
+      }
+      finishHealth(b,snapshot);
+    }
+    type.onchange=()=>{defense.value=profile.damageDefenses[type.value]||'normal';preview()};
+    defense.onchange=()=>{if(defense.value==='normal')delete profile.damageDefenses[type.value];else profile.damageDefenses[type.value]=defense.value;preview()};
+    defense.disabled=type.value==='untyped';
+    type.addEventListener('change',()=>{defense.disabled=type.value==='untyped'});
+    $('.combat-tools').addEventListener('input',preview);
+    preview();
+  }
+  let healthUndo=null;
+  function healthSnapshot(b){
+    const {hpCur,hpTemp,deathS,deathF,conc}=b;
+    return {...healthOptions(b),hpCur,hpTemp,deathS,deathF,conc:conc?structuredClone(conc):null};
+  }
+  function healthKey(b){return JSON.stringify([healthSnapshot(b),maxHP(),curHP()])}
+  function finishHealth(b,before){
+    lastChangeAt=0;render();
+    healthUndo={b,before,after:healthKey(b)};
+  }
+  $('#healthTools').addEventListener('click',healthPanel);
+
   function curHP() { return lastDerived ? lastDerived.hpCur : 0; }
   function maxHP() { return lastDerived ? lastDerived.hpMax : 0; }
-  function heal(n) {
-    const b = state.build, was = Math.max(0, curHP());
-    Object.assign(b,rules('heal',{hp:was,max:maxHP(),amount:n}));
-    if (b.hpCur > was) slog('heal', `Healed ${b.hpCur - was} HP. HP ${b.hpCur} of ${maxHP()}`, { v: b.hpCur - was });
+  function heal(n,current=curHP(),limit=maxHP()) {
+    const b = state.build, was = Math.max(0, current);
+    Object.assign(b,rules('heal',{hp:was,max:limit,amount:n}));
+    if (b.hpCur > was) slog('heal', `Healed ${b.hpCur - was} HP. HP ${b.hpCur} of ${limit}`, { v: b.hpCur - was });
 
   }
   /* ---------- Concentration ---------- */
@@ -9452,7 +9609,7 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
       setTimeout(() => toast(`You dropped to 0 HP, so your concentration on ${nm} ends.${blade}`), 450);
       return;
     }
-    setTimeout(() => openConc({ mode: 'check', dmg: n }), 60);
+    setTimeout(() => {if(state.build===b&&b.conc)openConc({ mode: 'check', dmg: n })}, 60);
   }
   function openConc(ask) {
     const b = state.build; if (!b.conc) return;
@@ -9527,10 +9684,17 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     else if (t.id === 'concEnd') endConc(`You stop concentrating on ${state.build.conc ? state.build.conc.name : ''}`);
     else if (t.id === 'concSave') openConc({ mode: 'check', dmg: 0 });
   });
-  function damage(n) {
-    const b = state.build, before = curHP();
-    const {fromTemp,hpTemp,hpCur}=rules('damage',{hp:before,temp:b.hpTemp,amount:n}); Object.assign(b,{hpTemp,hpCur});
-    slog('dmg', `Took ${n} damage${fromTemp ? `, ${fromTemp} of it to temporary HP` : ''}. HP ${b.hpCur} of ${maxHP()}${b.hpCur === 0 ? ', down to 0' : ''}`, { v: n });
+  function damage(n,before=curHP(),limit=maxHP(),source='') {
+    const b=state.build;
+    const {fromTemp,hpTemp,hpCur,massive}=rules('impact',{hp:before,temp:b.hpTemp,amount:n,max:limit});
+    Object.assign(b,{hpTemp,hpCur});
+    if(massive&&b.massiveRule){b.deathF=3;source+=' · Massive damage'}
+    if(b.injuryRule&&before>0&&!hpCur){
+      b.injuries??=[];
+      if(b.injuries.length<20)b.injuries.push(('Injury · '+(source||n+' damage')).slice(0,100));
+      else toast('Injury list full. Record the injury manually.');
+    }
+    slog('dmg', `${source?source+' · ':''}Took ${n} damage${fromTemp ? `, ${fromTemp} of it to temporary HP` : ''}. HP ${b.hpCur} of ${limit}${b.hpCur === 0 ? ', down to 0' : ''}`, { v: n });
     suitMishap(n, before, b.hpCur);
     concAfterDamage(n);
   }
@@ -9601,11 +9765,12 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     if (t.id === 'longRest') return longRest();
     if (t.id === 'shInsp') { b.inspiration = !b.inspiration; render(); return; }
     if (t.id === 'hpHeal' || t.id === 'hpDmg') {
-      const n = parseInt($('#hpAmt').value, 10);
-      if (!Number.isFinite(n) || n <= 0) { $('#hpAmt').focus(); return; }
+      const n = $('#hpAmt').valueAsNumber;
+      if (!Number.isSafeInteger(n) || n <= 0 || n>99999) { $('#hpAmt').focus(); return; }
+      const prior=healthSnapshot(b);
       if (t.id === 'hpHeal') heal(n); else damage(n);
       $('#hpAmt').value = '';
-      render();
+      finishHealth(b,prior);
       return;
     }
     if (ds.ds) { const key = ds.ds === 'S' ? 'deathS' : 'deathF'; const i = +ds.i; b[key] = rules('mark',{used:b[key],index:i}); render(); return; }
@@ -9939,6 +10104,7 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
   }
 
   function hydrate() {
+    if(lastRoll&&lastRoll.owner!==roster.active){lastRoll=null;$('#rollCard').hidden=true;$('#rcHist').replaceChildren()}
     $('#notes').value = state.notes;
     renderChecks();
     renderRows();
@@ -11028,6 +11194,15 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     const c = lastCalc || compute(currentMk()), d = lastDerived || derived(c), b = state.build, P = pathInfo();
     const eff=effective(c), approved=eff!==c.floor;
     const items = [];
+    const defenseTypes = mode => DMG_TYPES.filter(type => b.damageDefenses?.[type] === mode);
+    // The actor gets effective HP once. The module retains the reduction for its own display.
+    const ledgerCombat = {
+      hpReduction: b.hpReduction || 0,
+      defenses: { ...b.damageDefenses },
+      injuries: [...(b.injuries || [])],
+      critRule: b.critRule || 'double',
+      qr: (b.qr || []).map(({id,n,f,explode,reroll}) => ({id,n,f,explode:!!explode,reroll:reroll || ''}))
+    };
     const feat = (name, desc, kind, req) => items.push({ _id: fid(), name, type: 'feat', img: 'icons/svg/book.svg',
       system: { description: { value: toHTML(desc) }, type: { value: kind, subtype: '' }, requirements: req || '' } });
 
@@ -11157,7 +11332,9 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
           languages: { value: [], custom: b.prof.languages || '' },
           armorProf: { value: [], custom: b.prof.armor || '' },
           weaponProf: { value: [], custom: b.prof.weapons || '' },
-          dr: { value: [], custom: b.defenses || '' }
+          dr: { value: defenseTypes('resist'), custom: b.defenses || '' },
+          di: { value: defenseTypes('immune'), custom: '' },
+          dv: { value: defenseTypes('vulnerable'), custom: '' }
         },
         currency: { pp: b.coins.pp || 0, gp: b.coins.gp || 0, ep: b.coins.ep || 0, sp: b.coins.sp || 0, cp: b.coins.cp || 0 },
         spells
@@ -11165,7 +11342,7 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
       items,
       flags: {
         // Read by the Path Intensity Foundry module (hsr-path-intensity)
-        'hsr-path-intensity': { appVersion: APP_VERSION, data: { path: state.path, customPath: state.customPath, primum: state.mobile, saveAbility: state.saveAbility || 'WIS',
+        'hsr-path-intensity': { appVersion: APP_VERSION, data: { ...ledgerCombat, path: state.path, customPath: state.customPath, primum: state.mobile, saveAbility: state.saveAbility || 'WIS',
           approvedFor: Number.isInteger(state.approvedFor) ? state.approvedFor : null, choices: Object.assign({}, state.choices), res: Object.assign({}, b.res || {}),
           memAbility: state.saveAbility || b.memoriaAbility || '', memBonus: b.memBonus || 0, suit: b.suit ? JSON.parse(JSON.stringify(b.suit)) : null } },
         dnd5e: Object.fromEntries(Object.entries({
@@ -11614,8 +11791,8 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     const id = card.dataset.pd, ds = t.dataset;
     let msg = '';
     if (ds.pdhp) {
-      const inp = card.querySelector('[data-pdamt]'), n = parseInt(inp.value, 10);
-      if (!Number.isFinite(n) || n <= 0) { inp.focus(); toast('Enter an amount first'); return; }
+      const inp = card.querySelector('[data-pdamt]'), n = Number(inp.value);
+      if (!Number.isSafeInteger(n) || n <= 0 || n>99999) { inp.focus(); toast('Enter an amount first'); return; }
       asChar(id, (c, d) => {
         const b = state.build, nm = state.name.trim() || 'Unnamed character', max = d.hpMax, cur = Math.max(0, d.hpCur);
         if (ds.pdhp === 'temp') { b.hpTemp = rules('tempHp',{current:b.hpTemp,grant:n}); slog('temp', `Temporary HP set to ${b.hpTemp}`, null, id); msg = `${nm} has ${b.hpTemp} temporary HP`; return; }
@@ -11624,7 +11801,9 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
           if (b.hpCur > cur) slog('heal', `Healed ${b.hpCur - cur} HP. HP ${b.hpCur} of ${max}`, { v: b.hpCur - cur }, id);
           msg = `${nm} heals to ${b.hpCur} of ${max} HP`; return;
         }
-        const {fromTemp,hpTemp,hpCur}=rules('damage',{hp:cur,amount:n,temp:b.hpTemp}); Object.assign(b,{hpTemp,hpCur});
+        const {fromTemp,hpTemp,hpCur,massive}=rules('impact',{hp:cur,amount:n,temp:b.hpTemp,max}); Object.assign(b,{hpTemp,hpCur});
+        if(massive&&b.massiveRule)b.deathF=3;
+        if(b.injuryRule&&cur>0&&!hpCur&&b.injuries.length<20)b.injuries.push('Injury · '+n+' damage');
         slog('dmg', `Took ${n} damage${fromTemp ? `, ${fromTemp} of it to temporary HP` : ''}. HP ${b.hpCur} of ${max}${b.hpCur === 0 ? ', down to 0' : ''}`, { v: n }, id);
         msg = `${nm} takes ${n} damage: ${b.hpCur} of ${max} HP${b.hpCur === 0 ? '. Down to 0' : ''}`;
         if (b.conc) {
@@ -12472,9 +12651,10 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
   window.addEventListener('resize', () => { if (flies.length) { seedFlies(); if (reduceMotion) drawFlies(1200); } });
 
   /* ================= Version and What's new ================= */
-  const APP_VERSION = '6.6.2';
+  const APP_VERSION = '6.7.0';
   const CHANGELOG = [
     ['Version 6', [
+      ['6.7.0', '', 'Health and damage previews, typed defenses, HP reductions, injuries and undo. Quick rolls support explosions and rerolls, critical rules, private rolls and copying for Discord. Expanded Foundry export.'],
       ['6.6.2', '', 'Faster editing and navigation. Hidden panels and background effects do less work, and folder checks reuse unchanged records.'],
       ['6.6.1', '', 'Faster startup and character opening. Home skips hidden sheet rendering and the rules engine loads faster.'],
       ['6.6.0', '', 'Details brings together Overview, Powers and Story. Use Back and Forward with the arrows, mouse side buttons or Alt + Left and Right.'],
@@ -13337,6 +13517,7 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     const pair=(n,v)=>'<div class="hp-pair"><span>'+esc(n)+'</span><b>'+esc(v)+'</b></div>';
     $('#hpPreview').textContent=d.hpMax;$('#hpFixed').textContent=d.hpDice;
     $('#hpHint').textContent=(draft.hpMaxOverride===null?'Using fixed HP plus bonuses.':'Override replaces the calculated '+d.autoMax+' HP. Clear it to return to automatic HP.')+(state.build.hpCur>d.hpMax?' Current HP will be capped at the new maximum.':'');
+    if(state.build.hpReduction)$('#hpHint').textContent+=' Effective maximum reduced by '+(d.fullMax-d.hpMax)+' HP in Health & damage.';
     $('#hpBonuses').innerHTML=pair('Constitution ('+fmtMod(d.m.CON)+' × '+d.L+')',fmtMod(d.conHP))+
       [['Dwarven Toughness',d.toughHP],['Draconic Resilience',d.draconicHP],['Tough',p.feat],['HP modifier',draft.hpBonus],...draft.hpSources.map(s=>[s.name,s.amount*(s.perLevel?d.L:1)]),['Minimum HP adjustment',d.autoMax-d.hpDice-p.bonus]].filter(x=>x[1]).map(([n,v])=>pair(n,fmtMod(v))).join('');
     $('#hpBreakdown').innerHTML=p.rows.map(r=>pair(state.classes[r.i].name+' · '+r.count+'d'+r.hd,r.fixed)).join('');
@@ -13916,10 +14097,11 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
 
   /* ---------- Dice styles ---------- */
   const DICE_KEY = 'hsr-path-intensity-dice';
-  try { const ds = JSON.parse(localStorage.getItem(DICE_KEY) || '{}'); if (ds.style) $('#diceStyle').value = ds.style; if (ds.priv) $('#rollPriv').checked = true; } catch (e) { /* none saved */ }
-  const saveDice = () => { try { localStorage.setItem(DICE_KEY, JSON.stringify({ style: $('#diceStyle').value, priv: $('#rollPriv').checked })); } catch (e) { /* storage unavailable */ } };
+  try { const ds = JSON.parse(localStorage.getItem(DICE_KEY) || '{}'); if (ds.style) $('#diceStyle').value = ds.style; if (ds.priv) $('#rollPriv').checked = true; $('#localDice').checked=!!ds.local; } catch (e) { /* none saved */ }
+  const saveDice = () => { try { localStorage.setItem(DICE_KEY, JSON.stringify({ style: $('#diceStyle').value, priv: $('#rollPriv').checked,local:$('#localDice').checked })); } catch (e) { /* storage unavailable */ } };
   $('#diceStyle').addEventListener('change', () => { saveDice(); $('#rcDie').dataset.ds = $('#diceStyle').value; });
   $('#rollPriv').addEventListener('change', saveDice);
+  $('#localDice').addEventListener('change', saveDice);
   function spinDie(face) {
     const die = $('#rcDie'), span = die.querySelector('span');
     die.dataset.ds = $('#diceStyle').value;

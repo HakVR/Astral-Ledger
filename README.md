@@ -1,6 +1,14 @@
-# Astral Ledger 6.6.2
+# Astral Ledger 6.7.0
 
 This Windows x64 preview uses the campaign content from 5.6.0. The Windows app and browser page run the same Rust calculations through WebAssembly. Tauri handles the Windows window and file access. On first use the Windows app copies earlier preview records into SQLite. It leaves the original 5.6.0 Electron profile separate. It does not include the missing 5.7.0 tables.
+
+## New in 6.7.0
+
+In Builder → Play, open Health & damage beside the pinned rolls or use the Max dropdown. Preview a hit, pick its type, set its defense and apply it. Saved defenses are character-specific. The original quick Damage button stays untyped. Review recent changes and undo the last adjustment while its HP and concentration state still match. The history keeps the original entry and logs the reversal. Maximum HP reductions leave at least one point of capacity on a character with positive maximum HP. Clearing the reduction does not heal. Optional massive damage marks three failures when excess damage reaches the maximum. Injury reminders are editable notes.
+
+Dice options sets the character's critical damage rule. Private rolls on this device stay out of roll history, statistics and campaign logs. Copy for Discord writes text to the clipboard only. Pinned formulas can reroll selected faces once and explode maximum faces up to 20 times per die. These use pool rules rather than d20 check rules.
+
+Foundry export includes typed defenses, adjusted HP, injury notes and roll presets. Install the optional Path Intensity 1.6.0 module with https://raw.githubusercontent.com/HakVR/Astral-Ledger/main/foundry/module.json in Foundry Setup.
 
 ## New in 6.6.2
 

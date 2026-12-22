@@ -3,18 +3,27 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      module_tag:
+        type: string
+        required: true
+    secrets:
+      DISCORD_WEBHOOK_URL:
+        required: true
 
 permissions: {}
 
 jobs:
   announce:
-    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
+    if: inputs.module_tag || github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Announce a stable release or run an offline preview
         env:
-          DISCORD_WEBHOOK_URL: ${{ github.event_name == 'release' && secrets.DISCORD_WEBHOOK_URL || '' }}
+          MODULE_TAG: ${{ inputs.module_tag }}
+          DISCORD_WEBHOOK_URL: ${{ (inputs.module_tag || github.event_name == 'release') && secrets.DISCORD_WEBHOOK_URL || '' }}
         run: |
           node <<'NODE'
           const fs = require('node:fs');
@@ -26,35 +35,63 @@ jobs:
             const zip = release.assets?.find(a =>
               /^Astral-Ledger-Setup-[\d.]+-win64\.zip$/i.test(a.name) &&
               a.browser_download_url?.startsWith(base + 'download/'));
-            const notes = release.body?.trim() || 'A new version is available.';
+            const moduleOnly = release.tag_name.startsWith('foundry-v');
+            const body = release.body?.trim() || 'A new version is available.';
+            const sections = body.split(/^## Astral Ledger Foundry [—-] (v\d+\.\d+\.\d+)\s*$/m);
+            const app = moduleOnly ? 'No change' : release.tag_name;
+            const mod = moduleOnly ? release.tag_name.slice(8) : sections[1] || 'No change';
+            const clip = (text,limit) => text.length > limit ? text.slice(0,limit-1)+'…' : text;
+            const appNotes = moduleOnly ? '' : sections[0].replace(/^## Astral Ledger [—-] v\d+\.\d+\.\d+\s*/,'').trim();
+            const modNotes = moduleOnly ? body : sections[2]?.trim() || '';
+            const notes = '**Astral Ledger — '+app+'**\n'+clip(appNotes,modNotes?1900:3300)+
+              '\n\n**Astral Ledger Foundry — '+mod+'**\n'+clip(modNotes,appNotes?1400:3300);
             const fields = [{name:'Release notes',value:'[View on GitHub](' + release.html_url + ')'}];
             if (zip) fields.push({name:'Windows 64-bit',value:'[Download installer ZIP](' + zip.browser_download_url + ')'});
             return {
               username:'Astral Ledger',
               allowed_mentions:{parse:[]},
               embeds:[{
-                title:('Astral Ledger · ' + release.tag_name).slice(0,250),
+                title:'Release updates',
                 url:release.html_url, color:0x39c6a5,
                 description:notes.length > 3500 ? notes.slice(0,3499) + '…' : notes,
-                fields, footer:{text:'GitHub repository access required for links'}
+                fields, footer:{text:'Astral Ledger · Release updates'}
               }]
             };
           }
           async function run() {
-            if (env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+            if (!env.MODULE_TAG && env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
               const sample = {tag_name:'v6.6.2',html_url:'https://github.com/HakVR/Astral-Ledger/releases/tag/v6.6.2'};
               const name = 'Astral-Ledger-Setup-6.6.2-win64.zip';
               const preview = message({...sample,body:'@everyone' + 'x'.repeat(5000),
                 assets:[{name,browser_download_url:'https://github.com/HakVR/Astral-Ledger/releases/download/v6.6.2/'+name}]});
               assert.equal(preview.embeds[0].fields.length,2);
-              assert.equal(preview.embeds[0].description.length,3500);
+              assert.ok(preview.embeds[0].description.length<=3500);
+              assert.match(preview.embeds[0].description,/Astral Ledger Foundry — No change/);
+              const foundry=message({...sample,tag_name:'foundry-v1.6.0'}).embeds[0].description;
+              assert.match(foundry,/Astral Ledger — No change/);
+              assert.match(foundry,/Astral Ledger Foundry — v1.6.0/);
+              const both=message({...sample,body:'App updates\n## Astral Ledger Foundry — v1.6.0\nModule updates'}).embeds[0].description;
+              assert.ok(!both.includes('No change') && both.includes('Module updates'));
               assert.deepEqual(preview.allowed_mentions.parse,[]);
               assert.equal(message(sample).embeds[0].fields.length,1);
               console.log('Offline checks passed. No Discord message sent.');
               return;
             }
-            const r = event.release;
-            if (event.action !== 'published' || !r || r.draft || r.prerelease) return;
+            let r = event.release;
+            if (env.MODULE_TAG) {
+              if (!/^foundry-v\d+\.\d+\.\d+$/.test(env.MODULE_TAG)) throw Error();
+              const res=await fetch('https://api.github.com/repos/HakVR/Astral-Ledger/releases/tags/'+env.MODULE_TAG);
+              if(!res.ok) throw Error();
+              r=await res.json();
+            } else if (event.action !== 'published' || !r || !/^(foundry-)?v\d+\.\d+\.\d+$/.test(r.tag_name)) return;
+            if(r.draft || r.prerelease) return;
+            if (r.tag_name.startsWith('v') && !/^## Astral Ledger Foundry [—-] v/m.test(r.body||'')) {
+              const list=await fetch('https://api.github.com/repos/HakVR/Astral-Ledger/releases?per_page=100');
+              if(!list.ok) throw Error();
+              const pair=(await list.json()).find(x=>!x.draft && !x.prerelease &&
+                /^foundry-v\d+\.\d+\.\d+$/.test(x.tag_name) && x.body?.includes('<!-- paired-app:'+r.tag_name+' -->'));
+              if(pair) r.body=(r.body||'')+'\n\n## Astral Ledger Foundry — '+pair.tag_name.slice(8)+'\n[View module update]('+pair.html_url+')';
+            }
             const hook = env.DISCORD_WEBHOOK_URL?.trim();
             if (!/^https:\/\/discord\.com\/api\/webhooks\/\d+\/[\w.-]+$/.test(hook || '')) {
               throw Error('Set DISCORD_WEBHOOK_URL in repository Actions secrets.');
@@ -72,7 +109,7 @@ jobs:
           });
           NODE
       - name: Verify Discord webhook without sending a message
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: "!inputs.module_tag && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |

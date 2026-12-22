@@ -14,6 +14,8 @@ concurrency:
 jobs:
   package:
     runs-on: ubuntu-latest
+    outputs:
+      standalone: ${{ steps.publish.outputs.standalone }}
     defaults:
       run:
         working-directory: foundry
@@ -36,6 +38,7 @@ jobs:
           zip -qr hsr-path-intensity.zip module.json scripts styles fonts lang README.md
           unzip -tq hsr-path-intensity.zip
       - name: Publish each Foundry version once
+        id: publish
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,6 +48,23 @@ jobs:
             echo "Existing release preserved. Increment module.json version and download tag for a new release."
             exit 0
           fi
+          app=$(jq -er .version ../src-tauri/tauri.conf.json)
+          paired=""
+          if ! gh release view "v$app" --json isDraft,isPrerelease --jq '.isDraft == false and .isPrerelease == false' | grep -qx true; then
+            paired="<!-- paired-app:v$app -->"
+          fi
           gh release create "$TAG" module.json hsr-path-intensity.zip --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --latest=false --title "Astral Ledger for Foundry $VERSION" \
-            --notes "Install or update Path Intensity from Foundry Setup using the manifest URL $(jq -r .manifest module.json). See https://github.com/$GITHUB_REPOSITORY/tree/$TAG/foundry for module details and compatibility."
+            --notes "Install or update Path Intensity from Foundry Setup using the manifest URL $(jq -r .manifest module.json). See https://github.com/$GITHUB_REPOSITORY/tree/$TAG/foundry for module details and compatibility. $paired"
+          # An unreleased app version means its upcoming release will announce both.
+          if [[ -z "$paired" ]]; then
+            echo "standalone=$TAG" >> "$GITHUB_OUTPUT"
+          fi
+  announce:
+    needs: package
+    if: needs.package.outputs.standalone != ''
+    uses: ./.github/workflows/discord-release.yml
+    with:
+      module_tag: ${{ needs.package.outputs.standalone }}
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
