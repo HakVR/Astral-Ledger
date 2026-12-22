@@ -71,3 +71,24 @@ jobs:
             process.exitCode = 1;
           });
           NODE
+      - name: Verify Discord webhook without sending a message
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          node <<'NODE'
+          async function verify() {
+            const hook = process.env.DISCORD_WEBHOOK_URL?.trim();
+            const match = /^https:\/\/discord\.com\/api\/webhooks\/(\d+)\/[\w.-]+$/.exec(hook || '');
+            if (!match) throw Error();
+            const res = await fetch(hook, {method:'GET',redirect:'error',signal:AbortSignal.timeout(15000)});
+            if (!res.ok) throw Error();
+            const data = await res.json();
+            if (data.id !== match[1] || !data.channel_id || data.type !== 1) throw Error();
+            console.log('Discord confirmed an incoming webhook with a destination channel. No message sent.');
+          }
+          verify().catch(() => {
+            console.error('Webhook verification failed. Check the Actions secret and Discord integration.');
+            process.exitCode = 1;
+          });
+          NODE
