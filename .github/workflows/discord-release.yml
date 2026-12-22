@@ -1,0 +1,73 @@
+name: Astral Ledger Discord announcements
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  announce:
+    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Announce a stable release or run an offline preview
+        env:
+          DISCORD_WEBHOOK_URL: ${{ github.event_name == 'release' && secrets.DISCORD_WEBHOOK_URL || '' }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const env = process.env;
+          const event = JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
+          function message(release) {
+            const base = 'https://github.com/HakVR/Astral-Ledger/releases/';
+            const zip = release.assets?.find(a =>
+              /^Astral-Ledger-Setup-[\d.]+-win64\.zip$/i.test(a.name) &&
+              a.browser_download_url?.startsWith(base + 'download/'));
+            const notes = release.body?.trim() || 'A new version is available.';
+            const fields = [{name:'Release notes',value:'[View on GitHub](' + release.html_url + ')'}];
+            if (zip) fields.push({name:'Windows 64-bit',value:'[Download installer ZIP](' + zip.browser_download_url + ')'});
+            return {
+              username:'Astral Ledger',
+              allowed_mentions:{parse:[]},
+              embeds:[{
+                title:('Astral Ledger · ' + release.tag_name).slice(0,250),
+                url:release.html_url, color:0x39c6a5,
+                description:notes.length > 3500 ? notes.slice(0,3499) + '…' : notes,
+                fields, footer:{text:'GitHub repository access required for links'}
+              }]
+            };
+          }
+          async function run() {
+            if (env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+              const sample = {tag_name:'v6.6.2',html_url:'https://github.com/HakVR/Astral-Ledger/releases/tag/v6.6.2'};
+              const name = 'Astral-Ledger-Setup-6.6.2-win64.zip';
+              const preview = message({...sample,body:'@everyone' + 'x'.repeat(5000),
+                assets:[{name,browser_download_url:'https://github.com/HakVR/Astral-Ledger/releases/download/v6.6.2/'+name}]});
+              assert.equal(preview.embeds[0].fields.length,2);
+              assert.equal(preview.embeds[0].description.length,3500);
+              assert.deepEqual(preview.allowed_mentions.parse,[]);
+              assert.equal(message(sample).embeds[0].fields.length,1);
+              console.log('Offline checks passed. No Discord message sent.');
+              return;
+            }
+            const r = event.release;
+            if (event.action !== 'published' || !r || r.draft || r.prerelease) return;
+            const hook = env.DISCORD_WEBHOOK_URL?.trim();
+            if (!/^https:\/\/discord\.com\/api\/webhooks\/\d+\/[\w.-]+$/.test(hook || '')) {
+              throw Error('Set DISCORD_WEBHOOK_URL in repository Actions secrets.');
+            }
+            const result = await fetch(hook+'?wait=true',{
+              method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+              headers:{'Content-Type':'application/json'},body:JSON.stringify(message(r))
+            });
+            if (!result.ok || !(await result.json()).id) throw Error('Discord did not confirm delivery.');
+            console.log('Discord confirmed delivery.');
+          }
+          run().catch(error => {
+            console.error(error.message.startsWith('Set DISCORD_') ? error.message : 'Announcement or preview failed. Check webhook permissions and Discord availability.');
+            process.exitCode = 1;
+          });
+          NODE
