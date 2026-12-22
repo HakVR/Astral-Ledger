@@ -17,7 +17,12 @@ async function exercise(){
  const wait=()=>new Promise(r=>setTimeout(r,170));
  const check=(ok,msg)=>{if(!ok)throw Error(msg+' '+locationKey())};
  const mouse=button=>window.dispatchEvent(new MouseEvent('mouseup',{button,cancelable:true}));
- await wait();click('introNew');await wait();
+ await wait();
+ check(inHome && lastCalc && lastDerived && !document.querySelector('#stats').children.length,'home calculations without sheet');
+ offerLoad('not a save','test');
+ check(inHome,'invalid import stays on home');
+ const original=roster.active;
+ click('introNew');await wait();
  const name=document.querySelector('#wzName');name.value='Rules regression';name.dispatchEvent(new Event('input',{bubbles:true}));
  click('wzNext');await wait();
  mouse(3);await wait();check(wzStep==='basics'&&state.name==='Rules regression','creator back');
@@ -29,6 +34,22 @@ async function exercise(){
  click('tab-share');await wait();check(document.querySelector('.tabbar [data-go="1"]').disabled,'branch');
  showHome();for(let i=0;i<14&&!inHome;i++)await wait();check(inHome,'home');
  await wait();window.history.back();await wait();check(!inHome&&activeTab==='share'&&state.name==='Rules regression','return');
+ const second=roster.active;
+ const open=async id=>{
+   showHome();for(let i=0;i<16&&!inHome;i++)await wait();
+   check(inHome,'home before switch');
+   await wait();
+   document.querySelector('#hcList [data-hc-open="'+id+'"]').click();
+   for(let i=0;i<16&&inHome;i++)await wait();
+   check(!inHome&&roster.active===id&&activeTab==='details'&&document.querySelector('#stats').children.length,'open details');
+   check(document.querySelector('#stName').textContent===state.name,'overview name');
+   click('tab-builder');await wait();
+   check(document.querySelector('#shName').value===state.name,'play name');
+   click('mode-edit');await wait();
+   check(document.querySelector('#wzName').value===state.name,'creator name');
+ };
+ await open(original);await open(second);
+ check(state.name==='Rules regression','switch did not lose edit');
  save();return 'PASS navigation '+innerWidth;
 }
 app.on('window-all-closed',()=>{});

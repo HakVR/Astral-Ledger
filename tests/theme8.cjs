@@ -13,6 +13,16 @@ app.whenReady().then(async()=>{
  w.webContents.on('console-message',e=>{if(e.level==='error')failures.push(e.message)});
  const run=s=>w.webContents.executeJavaScript(s);
  await w.loadFile(page);
+ const canvas=await run(`(async()=>{
+   document.documentElement.dataset.motion='full';
+   const sizes=async skin=>{
+     audit.setSkin(skin,true);
+     await new Promise(r=>setTimeout(r,220));
+     return ['stars','flies'].map(id=>document.getElementById(id).width);
+   };
+   return [await sizes('discord'),await sizes('firefly'),await sizes('discord')];
+ })()`);
+ if(canvas[0].some(Boolean)||canvas[1].some(n=>n===0)||canvas[2].some(Boolean))failures.push('theme canvas sizes '+JSON.stringify(canvas));
  await run("audit.closeIntro();audit.hideHome();audit.setSkin('discord',true);audit.offerLoad("+JSON.stringify(data)+",'sample');audit.applyLoad();audit.setTab('builder');audit.setShMode('sheet');true");
  await new Promise(r=>setTimeout(r,2900));
  for(const view of ['guided8','advanced8','powers8']){

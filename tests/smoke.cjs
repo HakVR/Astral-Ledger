@@ -13,9 +13,13 @@ fs.writeFileSync(path.join(temp,'desktop.js'),`window.files={};window.stamp=1;wi
 app.whenReady().then(async()=>{
  const w=new BrowserWindow({show:false,webPreferences:{partition:'smoke',sandbox:true,contextIsolation:true}});
  const errors=[];
- w.webContents.on('console-message',(_e,m)=>{if(m.level==='error')errors.push(m.message)});
+ w.webContents.on('console-message',e=>{if(e.level==='error')errors.push(e.message)});
  await w.loadFile(path.join(temp,'index.html'));
- const saves=['Firefly','Sylvia-Lynx'].map(n=>fs.readFileSync(path.resolve(__dirname,'../../test-characters',n+'-character.json'),'utf8'));
+ const generated=process.argv.includes('--generated');
+ const example=generated ? JSON.parse(await w.webContents.executeJavaScript('testAL.saveText()')) : null;
+ const saves=generated
+   ? ['A','B'].map(name=>JSON.stringify({...example,state:{...example.state,name}}))
+   : ['Firefly','Sylvia-Lynx'].map(n=>fs.readFileSync(path.resolve(__dirname,'../../test-characters',n+'-character.json'),'utf8'));
  const result=await w.webContents.executeJavaScript('('+exercise.toString()+')('+JSON.stringify(saves)+')');
  if(errors.length)throw Error(errors.join('\n'));
  console.log(JSON.stringify(result));

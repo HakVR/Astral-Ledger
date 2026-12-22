@@ -4,6 +4,16 @@ global.window=global;
 require('../web/engine.js');
 require('../web/rules.js');
 const check=(name,args)=>rules(name,args);
+test('engine loads without native Base64 support',()=>{
+ const vm=require('node:vm'),fs=require('node:fs');
+ const ctx=vm.createContext({window:{},atob,TextEncoder,TextDecoder});
+ vm.runInContext('Uint8Array.fromBase64=undefined',ctx);
+ for(const name of ['engine','rules']){
+   vm.runInContext(fs.readFileSync(require.resolve('../web/'+name+'.js'),'utf8'),ctx);
+ }
+ assert.equal(ctx.window.rules('mark',{used:0,index:0}),1);
+ assert.equal(ctx.window.ledgerModule,undefined);
+});
 test('sheet changes and depleted hit dice',()=>{
  for(let i=0;i<4;i++){
   assert.equal(check('mark',{used:i,index:i}),i+1);

@@ -5,3 +5,9 @@ src-tauri/gen/
 Windows/
 *.zip
 engine/target/
+
+Windows-*/
+*.exe
+*.sqlite*
+*.db
+tests/original.csv

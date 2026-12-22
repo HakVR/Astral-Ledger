@@ -5659,7 +5659,8 @@ function launchLedger(localStorage) {
       const r = JSON.parse(localStorage.getItem(ROSTER_KEY) || 'null');
       if (r && Array.isArray(r.order) && r.meta && typeof r.meta === 'object') {
         r.order = r.order.filter(id => typeof id === 'string' && r.meta[id] && localStorage.getItem(CHAR_KEY + id) !== null);
-        Object.keys(r.meta).forEach(id => { if (!r.order.includes(id)) delete r.meta[id]; });
+        const valid = new Set(r.order);
+        Object.keys(r.meta).forEach(id => { if (!valid.has(id)) delete r.meta[id]; });
         return r;
       }
     } catch (e) { /* unreadable index */ }
@@ -5668,9 +5669,11 @@ function launchLedger(localStorage) {
   let roster = loadRoster() || { v: 1, active: '', order: [], meta: {} };
   let state = roster.active ? loadChar(roster.active) : null;
   if (!state) {
-    const other = roster.order.map(id => [id, loadChar(id)]).find(x => x[1]);
-    if (other) { roster.active = other[0]; state = other[1]; }
-    else { state = load() || defaults(); roster.active = newCharId(); }   // first visit, or moving an older single save in
+    for (const id of roster.order) {
+      state = loadChar(id);
+      if (state) { roster.active = id; break; }
+    }
+    if (!state) { state = load() || defaults(); roster.active = newCharId(); }   // first visit, or moving an older single save in
   }
   let lastSavedJson = '';
   let undoStack = [], redoStack = [], undoBusy = false, lastChangeAt = 0;
@@ -5720,6 +5723,21 @@ function launchLedger(localStorage) {
   const fingerprint = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + t.length.toString(36); };
   // What a save holds, ignoring the internal ids a character gets afresh each time it opens
   const charPrint = raw => { try { return fingerprint(JSON.stringify(JSON.parse(raw), (k, v) => (k === 'id' ? undefined : v))); } catch (e) { return ''; } };
+  // Desktop storage already holds the serialized strings. Reuse their fingerprints
+  // only on exact equality. Replacing or dropping a link releases its cache.
+  const folderPrints = new WeakMap();
+  function rememberPrint(link, raw, h) {
+    // Active records are serialized from current state. Share the saved string
+    // when identical so portraits aren't retained twice after a character switch.
+    folderPrints.set(link, {raw: raw === lastSavedJson ? lastSavedJson : raw, h});
+  }
+  function localPrint(link, raw) {
+    const prev = folderPrints.get(link);
+    if (prev && prev.raw === raw) return prev.h;
+    const h = charPrint(raw);
+    rememberPrint(link, raw, h);
+    return h;
+  }
   // Two saves of the same character match even if one came from outside the app (class ids are random)
   const sameCharKey = obj => { try { const st = parseState(obj); return st ? JSON.stringify(st, (k, v) => (k === 'id' ? undefined : v)) : null; } catch (e) { return null; } };
   const charFileText = (s, characterId) => JSON.stringify({ app: FILE_APP, version: 1, characterId, appVersion: APP_VERSION, savedAt: new Date().toISOString(), state: s }, null, 1);
@@ -5739,7 +5757,7 @@ function launchLedger(localStorage) {
     const raw = id === roster.active ? JSON.stringify(state) : localStorage.getItem(CHAR_KEY + id);
     if (!raw || !roster.meta[id]) return;
     let s; try { s = JSON.parse(raw); } catch (e) { return; }
-    const cur = fmap.files[id], want = charBaseName(s), h = charPrint(raw);
+    const cur = fmap.files[id], want = charBaseName(s), h = cur ? localPrint(cur, raw) : charPrint(raw);
     if (cur && cur.h === h && cur.base === want) return;   // nothing new since the last write
     let name = cur && cur.name;
     try {
@@ -5755,6 +5773,7 @@ function launchLedger(localStorage) {
       }
       const mtime = await DESK.write(name, charFileText(s, id), cur?.mtime);
       fmap.files[id] = { name, mtime, base: want, h };
+      rememberPrint(fmap.files[id], raw, h);
       storeFmap(); folderError = '';
     } catch (e) { folderError = 'write'; folderWrites.add(id); toast('Character file not saved. Check your preview folder.'); }
   }
@@ -5796,15 +5815,19 @@ function launchLedger(localStorage) {
     Object.keys(fmap.files).forEach(id => { if (!roster.meta[id]) delete fmap.files[id]; });
     let added = 0, updated = 0, removedNames = [], activeChanged = false, full = 0;
     // Match renamed files before interpreting a missing name as deletion.
+    const knownNames = new Set(Object.values(fmap.files).map(x => x.name.toLowerCase()));
     for (const [id, link] of Object.entries(fmap.files)) {
       if (disk.has(link.name.toLowerCase())) continue;
       const candidates = [];
       for (const f of res.files) {
-        if (Object.values(fmap.files).some(x => x.name.toLowerCase() === f.name.toLowerCase())) continue;
+        if (knownNames.has(f.name.toLowerCase())) continue;
         const r = await readFolderFile(f.name, f.mtime);
         if (r?.state && (r.characterId === id || (!r.characterId && charPrint(r.raw) === link.h))) candidates.push(f);
       }
-      if (candidates.length === 1) link.name = candidates[0].name;
+      if (candidates.length === 1) {
+        link.name = candidates[0].name;
+        knownNames.add(link.name.toLowerCase());
+      }
     }
     const gone = Object.keys(fmap.files).filter(id => !disk.has(fmap.files[id].name.toLowerCase()));
     if (gone.length) {
@@ -5825,24 +5848,27 @@ function launchLedger(localStorage) {
       if (id) {
         const rawNow = id === roster.active ? JSON.stringify(state) : localStorage.getItem(CHAR_KEY + id);
         const link = fmap.files[id];
-        const dirty = link.h !== charPrint(rawNow);
+        const localHash = localPrint(link, rawNow);
+        const dirty = link.h !== localHash;
         if (f.mtime === link.mtime) { if (dirty) folderWrites.add(id); continue; }
         const r = await readFolderFile(f.name, f.mtime);
         if (!r || !r.state) { folderWrites.delete(id); folderError = 'read'; continue; }
-        if (dirty && charPrint(r.raw) !== link.h && charPrint(r.raw) !== charPrint(rawNow)) {
+        const incomingHash = dirty ? charPrint(r.raw) : null;
+        if (dirty && incomingHash !== link.h && incomingHash !== localHash) {
           // Keep both revisions. The local character gets a new, unoccupied filename.
           delete fmap.files[id];
           folderWrites.add(id);
           toast('External edit detected. Keeping your local copy separately.');
           continue;
         }
-        if (dirty && charPrint(r.raw) === link.h) { link.mtime = f.mtime; folderWrites.add(id); continue; }
+        if (dirty && incomingHash === link.h) { link.mtime = f.mtime; folderWrites.add(id); continue; }
         if (!roster.meta[id] || rawNow !== (id === roster.active ? JSON.stringify(state) : localStorage.getItem(CHAR_KEY + id))) { folderSoon(); continue; }
         link.mtime = f.mtime;
         if (r.raw === rawNow) continue;   // our own save
-        try { localStorage.setItem(CHAR_KEY + id, JSON.stringify(r.state)); } catch (e) { full++; link.mtime = -1; continue; }
-        roster.meta[id] = charMeta(r.state); fmap.files[id].base = charBaseName(r.state); fmap.files[id].h = charPrint(JSON.stringify(r.state));
-        if (id === roster.active) { state = r.state; lastSavedJson = JSON.stringify(state); undoStack = []; redoStack = []; activeChanged = true; }
+        let incoming;
+        try { incoming = JSON.stringify(r.state); localStorage.setItem(CHAR_KEY + id, incoming); } catch (e) { full++; link.mtime = -1; continue; }
+        roster.meta[id] = charMeta(r.state); fmap.files[id].base = charBaseName(r.state); fmap.files[id].h = localPrint(fmap.files[id], incoming);
+        if (id === roster.active) { state = r.state; lastSavedJson = incoming; undoStack = []; redoStack = []; activeChanged = true; }
         updated++;
         continue;
       }
@@ -6206,7 +6232,8 @@ function launchLedger(localStorage) {
     $$('.tp').forEach(p => {
       const on = p.id === 'tp-' + id;
       p.hidden = !on;
-      if (on && changed && !reduceMotion) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); }
+      // Hiding a panel resets its animation. Avoid laying out the previous character.
+      if (changed) p.classList.toggle('enter', on && !reduceMotion);
     });
     if (opts.focus) (opts.focus === 'sub' ? $('#detailNav [aria-selected=true]') : $('#tabs [aria-selected=true]')).focus();
     // On phones the panel sits under the stage: bring it into view when it isn't
@@ -6455,6 +6482,22 @@ function launchLedger(localStorage) {
   const concIs = nm => !!(state.build.conc && String(state.build.conc.name).toLowerCase() === nm.toLowerCase());
 
   /* ---------- Painting ---------- */
+  // Saved summaries and exports must stay current even if the associated panel is hidden.
+  function syncSheetData(d) {
+    const b = state.build;
+    b.attacks.forEach(x => {
+      const w = x.wpn && WEAPONS.find(v => v[0] === x.wpn); if (!w) return;
+      const st = weaponStats(w, d, x); x.hit = st.hit; x.dmg = st.dmg;
+    });
+    for (const s of b.spells) {
+      if (s.time || s.range || s.notes) continue;
+      const x = spellByName(s.name);
+      if (!x) continue;
+      s.time = x.t || ''; s.range = x.r || ''; s.notes = spellNotes(x);
+      if (!s.school) s.school = x.s || '';
+    }
+  }
+
   function paintBuilder(c, eff, d) {
     const b = state.build;
     document.body.classList.toggle('sheet-mode', activeTab === 'builder');
@@ -6480,7 +6523,14 @@ function launchLedger(localStorage) {
     const host = $(shMode==='edit'?'#buildInventory':'#st-inventory');
     if ($('#gearFields').parentElement!==host) host.append($('#gearFields'));
     $('#shClassic').hidden = shMode !== 'classic';
-    if (shMode === 'classic') paintClassic(c, eff, d);
+    if (shMode === 'classic') return paintClassic(c, eff, d);
+    if (shMode === 'edit') {
+      paintInventory(d);
+      paintSuit();
+      paintEdit(c, d);
+      paintWizard(c, eff, d);
+      return;
+    }
 
     // Abilities and vitals
     ABILS.forEach(a => {
@@ -6489,7 +6539,7 @@ function launchLedger(localStorage) {
       $(`[data-abox="${a}"]`).setAttribute('aria-label', `${ABIL_NAMES[a]} ${d.score[a]}, modifier ${fmtMod(d.m[a])}. Edit ability scores`);
     });
     $('#shProf').textContent = fmtMod(d.pb);
-    $('#shSpeed').innerHTML = `${d.speed}<small>ft</small>`;
+    swapHTML($('#shSpeed'), `${d.speed}<small>ft</small>`);
     $('#shSpeed').title = d.speedNotes.join(', ');
     $('#shInsp').setAttribute('aria-pressed', String(!!b.inspiration));
     $('#shInsp').setAttribute('aria-label', `Heroic inspiration, ${b.inspiration ? 'on' : 'off'}`);
@@ -6524,10 +6574,10 @@ function launchLedger(localStorage) {
     swapHTML($('#ddSaveNote'), esc([baseNote].concat(d.saveNotes).join(' ')) + (Array.isArray(b.saveProf) && d.classSaves.length ? ` <button type="button" class="dd-btn ghost" data-k="saveReset" id="saveReset">Use ${esc(startName)} saves</button>` : ''));
 
     // Senses, proficiencies, hit dice
-    $('#ddSenses').innerHTML = [[d.passive, 'Passive Perception'], [d.passiveInv, 'Passive Investigation'], [d.passiveIns, 'Passive Insight']]
+    swapHTML($('#ddSenses'), [[d.passive, 'Passive Perception'], [d.passiveInv, 'Passive Investigation'], [d.passiveIns, 'Passive Insight']]
       .map(([v, l]) => `<div class="sense"><b>${v}</b><span>${l}</span></div>`).join('') +
       (() => { const dv = darkvisionOf(b); return dv.ft ? `<p class="dd-note">Darkvision ${dv.ft} ft${dv.why ? ` (${esc(dv.why)})` : ''}</p>` : dv.suit && dv.race ? `<p class="dd-note">No darkvision in the suit (racial ${dv.race} ft is halved)</p>` : ''; })() +
-      (() => { const si = suitInfo(b); return si.on ? `<p class="dd-note">Space suit: lights ${esc(si.lights)}, Luck +${si.luck}, speed ${sgn(si.speedMod)} ft, ${si.air} h of air left.</p>` : ''; })();
+      (() => { const si = suitInfo(b); return si.on ? `<p class="dd-note">Space suit: lights ${esc(si.lights)}, Luck +${si.luck}, speed ${sgn(si.speedMod)} ft, ${si.air} h of air left.</p>` : ''; })());
     swapHTML($('#ddProfs'), [['Armor', b.prof.armor], ['Weapons', b.prof.weapons], ['Tools', b.prof.tools], ['Languages', b.prof.languages]]
       .map(([l, v]) => `<div class="prof-g"><span class="dl">${l}</span><p>${esc(v || 'None')}</p></div>`).join('') +
       '<button type="button" class="dd-btn ghost" data-goto="ed-prof" data-k="profEdit">Edit proficiencies</button>');
@@ -6559,23 +6609,27 @@ function launchLedger(localStorage) {
     $$('.dd-subtab').forEach(t => { const on = t.dataset.st === shTab; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
     $$('.dd-stp').forEach(p => { p.hidden = !(ST_GROUP[shTab] || [shTab]).includes(p.id.slice(3)); });
     $('#psBody').dataset.st = shTab;
-    subtabHint();
-
-    paintActions(d);
-    paintSpells(d);
-    paintInventory(d);
-    paintFeatures(d);
     paintQuickRolls();
-    paintSuit();
-    if (shTab === 'dice') paintDice();
-    if (shTab === 'log') paintSlog();
-    swapHTML($('#pathNums'), pathNumbers(c, eff, d).map(r =>
-      `<div class="stat"><dt>${esc(r.label)}</dt><dd>${r.html || esc(r.value)}${r.note ? `<small>${esc(r.note)}</small>` : ''}</dd></div>`).join(''));
-    $$('[data-desc]').forEach(el => setVal(el, b.desc[el.dataset.desc]));
-    setVal($('#shNotes'), b.notes);
-
-    paintEdit(c, d);
-    paintWizard(c, eff, d);
+    if (shTab === 'actions') paintActions(d);
+    else if (shTab === 'spells') {
+      // Path spells dispatch through the corresponding action controls.
+      paintPathRes(c, eff, d);
+      paintSpells(d);
+    } else if (shTab === 'inventory') {
+      paintInventory(d);
+      paintSuit();
+      paintExtras();
+    } else if (shTab === 'features') {
+      paintFeatures(d);
+      swapHTML($('#pathNums'), pathNumbers(c, eff, d).map(r =>
+        `<div class="stat"><dt>${esc(r.label)}</dt><dd>${r.html || esc(r.value)}${r.note ? `<small>${esc(r.note)}</small>` : ''}</dd></div>`).join(''));
+    } else if (shTab === 'dice') paintDice();
+    else if (shTab === 'log') paintSlog();
+    else if (shTab === 'notes') {
+      $$('[data-desc]').forEach(el => setVal(el, b.desc[el.dataset.desc]));
+      setVal($('#shNotes'), b.notes);
+    }
+    if (activeTab === 'builder' && shMode === 'sheet') subtabHint();
   }
 
   function paintActions(d) {
@@ -6589,11 +6643,6 @@ function launchLedger(localStorage) {
         `<small>Voracity natural weapon, magical. Uses ${mw.ab}. Add your Hunger once per turn on a hit.</small></div>`)(mawStats(curEff(), d)) : '');
     paintClassRes(d);
     paintPathRes(lastCalc, curEff(), d);
-    paintExtras();
-    b.attacks.forEach(x => {
-      const w = x.wpn && WEAPONS.find(v => v[0] === x.wpn); if (!w) return;
-      const st = weaponStats(w, d, x); x.hit = st.hit; x.dmg = st.dmg;
-    });
     $('#armorNote').hidden = !d.armorNotes.length;
     $('#armorNote').textContent = d.armorNotes.join('. ') + (d.armorNotes.length ? '.' : '');
     syncStruct($('#atkList'), b.attacks.map(x => x.id).join(','), b.attacks.map(x => `<div class="atk" data-row="attacks" data-id="${x.id}">
@@ -7343,7 +7392,6 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     const key = levels.join('.') + '|' + b.spells.map(s => s.id + ':' + s.level).join(',');
     const lvlOpts = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}">${n ? ordinal(n) : 'Cantrip'}</option>`).join('');
     paintSpellCounts(d);
-    b.spells.forEach(s => { if (!s.time && !s.range && !s.notes) { const x = spellByName(s.name); if (x) { s.time = x.t || ''; s.range = x.r || ''; s.notes = spellNotes(x); if (!s.school) s.school = x.s || ''; } } });
     syncStruct($('#spellList'), key, levels.length ? levels.map(lv => `<div class="sp-lvl"><span class="dl">${lv ? ordinal(lv) + ' level' : 'Cantrips'}</span>` +
       b.spells.filter(s => s.level === lv).map(s => `<div class="spell" data-row="spells" data-id="${s.id}">
         <button type="button" class="prep" data-prep="${s.id}" aria-pressed="false" aria-label="Prepared"></button>
@@ -10010,6 +10058,7 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
       b.setAttribute('aria-label', `Intensity ${n}: ${td.title}, ${on ? 'unlocked' : 'locked'}. Open in Path powers`);
     });
     $$('.o-line').forEach(l => l.classList.toggle('on', eff >= +l.dataset.n + 1));
+    if (activeTab !== 'powers') return;
     $$('.tdot', tsel).forEach(b => {
       const n = +b.dataset.n;
       b.classList.toggle('on', eff >= n);
@@ -10027,7 +10076,13 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     if (html !== cardCache) {
       card.innerHTML = html;
       cardCache = html;
-      if (shownN !== lastShown && !reduceMotion) { card.classList.remove('swap'); void card.offsetWidth; card.classList.add('swap'); }
+      if (shownN !== lastShown && !reduceMotion) {
+        if (activeTab === 'powers' && card.classList.contains('swap')) {
+          card.classList.remove('swap');
+          void card.offsetWidth;
+        }
+        card.classList.add('swap');
+      }
       else if (openEx) { const d = card.querySelector('details.example'); if (d) d.open = true; }
     }
     lastShown = shownN;
@@ -10062,14 +10117,14 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
   }
 
   /* ================= Markdown export ================= */
-  function buildMarkdown(c, eff, approved, P, short) {
+  function buildMarkdown(c, eff, approved, P, short, d = derived(c)) {
     const L = [];
     const pen = c.mk === 'variant' || c.mk === 'narrativeB';
     L.push(`## ✦ ${state.name.trim() || 'Unnamed character'}`);
     L.push(`- **Path:** ${P.display}`);
     L.push(`- **Primum Mobile:** ${state.mobile.trim() || 'Not set'}`);
     L.push(`- **Total level:** ${c.total}`);
-    const d = derived(c), ob = state.build;
+    const ob = state.build;
     L.push('');
     L.push('**Character sheet**');
     const originLine = [speciesLabel(), ob.background.trim(), ob.alignment].filter(Boolean).join(', ');
@@ -10167,22 +10222,28 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
   function render() { trackVisit();
     paintPathArt();
     if (typeof paintRosterBits === 'function') try { paintRosterBits(); } catch (e) { /* roster not ready yet */ }
-    setTimeout(() => { try { paintUndo(); } catch (e) { /* not ready */ } }, 0);
     if (inHome && typeof paintHome === 'function') try { paintHome(); } catch (e) { /* list not ready yet */ }
     const mk = currentMk();
     const c = compute(mk);
     lastCalc = c;
-    const P = pathInfo();
     const eff=effective(c), approved=eff!==c.floor;
     const has = c.total > 0;
     const shownText = approved ? String(eff) : c.decimal;
-    const en = energies();
     const d = derived(c);
     lastDerived = d;
+    syncSheetData(d);
 
     // Top bar counters
     $('#cLv').textContent = c.total;
     $('#cInt').textContent = shownText;
+    if (activeTab === 'builder') {
+      paintBuilder(c, eff, d);
+      save();
+      paintUndo();
+      return;
+    }
+    const P = pathInfo();
+    const en = energies();
 
     // Stage text
     const nm = state.name.trim();
@@ -10260,19 +10321,16 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     ].join('');
     $$('.cmp').forEach(b => {
       const k = b.dataset.key;
-      $('b', b).textContent = compute(k).decimal;
+      $('b', b).textContent = (k === mk ? c : compute(k)).decimal;
       b.setAttribute('aria-pressed', String(mk === k || (mk === 'narrativeA' && k === 'standard')));
     });
 
-    // Builder
-    paintBuilder(c, eff, d);
-
-
-    // Classes
-    $('#totalLvl').textContent = c.total;
-    paintRanks(c);
-    paintWarnings(c);
-    $('#breakdown').innerHTML = breakdownHTML(c);
+    if (activeTab === 'powers') {
+      $('#totalLvl').textContent = c.total;
+      paintRanks(c);
+      paintWarnings(c);
+      $('#breakdown').innerHTML = breakdownHTML(c);
+    }
 
     // Powers + stage stars
     paintPowers(eff, c.total, P);
@@ -10280,13 +10338,15 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     // Story
     $('#narrTip').hidden = !(state.checks[NARRATIVE_CHECK] && state.method === 'variant');
 
-    // Share
-    mdFull = buildMarkdown(c, eff, approved, P, false);
-    mdShort = buildMarkdown(c, eff, approved, P, true);
-    $('#mdOut').value = mdFull;
-    $('#mdCount').textContent = `Full summary ${mdFull.length.toLocaleString()} characters, short version ${mdShort.length.toLocaleString()}.`;
+    if (activeTab === 'share') {
+      mdFull = buildMarkdown(c, eff, approved, P, false, d);
+      mdShort = buildMarkdown(c, eff, approved, P, true, d);
+      $('#mdOut').value = mdFull;
+      $('#mdCount').textContent = `Full summary ${mdFull.length.toLocaleString()} characters, short version ${mdShort.length.toLocaleString()}.`;
+    }
 
     save();
+    paintUndo();
   }
 
   /* ================= Events ================= */
@@ -10468,7 +10528,10 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
       toast('Copying is blocked here. The summary is selected in Share, so copy it with Ctrl+C or ⌘C.');
     }
   }
-  $('#copyTop').addEventListener('click', () => copyText(mdFull, 'Summary copied as Markdown'));
+  $('#copyTop').addEventListener('click', () => {
+    const eff = effective(lastCalc);
+    copyText(buildMarkdown(lastCalc, eff, eff !== lastCalc.floor, pathInfo(), false, lastDerived), 'Summary copied as Markdown');
+  });
   $('#copyBottom').addEventListener('click', () => copyText(mdFull, 'Summary copied as Markdown'));
   $('#copyShort').addEventListener('click', () => copyText(mdShort, 'Short version copied'));
 
@@ -10850,9 +10913,9 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     return s ? [s] : null;
   }
   function offerLoad(text, from) {
-    if (inHome) hideHome();
     const list = readSaves(text);
     if (!list) { toast(`That ${from} isn\u2019t a character save from this page`); return; }
+    if (inHome) hideHome();
     pendingLoad = list;
     setTab('share', { reveal: true }); render();
     $('#loadConfirmText').innerHTML = list.length === 1
@@ -11204,7 +11267,7 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
   }
   function hideHome() { trackVisit(); inHome = false; homeMenu = ''; document.body.classList.remove('home'); }
   function enterCharacter(id) {
-    if (!openCharacter(id)) return;
+    if (!openCharacter(id, true)) return;
     vt(() => {
       hideHome();
       setTab('details');
@@ -11964,7 +12027,7 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
 
   /* ================= Characters ================= */
   function storeRoster() { try { localStorage.setItem(ROSTER_KEY, JSON.stringify(roster)); } catch (e) { /* storage unavailable */ } folderSoon(); }
-  function openCharacter(id) {
+  function openCharacter(id, renderOnEntry = false) {
     if (id === roster.active) return true;
     save();
     const s = loadChar(id);
@@ -11972,7 +12035,8 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     roster.active = id; state = s; lastSavedJson = '';
     selTier = null; wzSeen = new Set(WZ.map(w => w[0]));
     storeRoster();
-    hydrate(); render();
+    hydrate();
+    if (!renderOnEntry) render();
     return true;
   }
   function addCharacter(s) {
@@ -12061,6 +12125,11 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
   function drawStars() {
     const w = window.innerWidth, h = window.innerHeight;
     if (Math.abs(w - skyW) < 2 && Math.abs(h - skyH) < 140) return;
+    if (getComputedStyle(sky).display === 'none') {
+      skyW = skyH = 0;
+      if (sky.width) sky.width = 0;
+      return;
+    }
     skyW = w; skyH = h;
     const ctx = sky.getContext && sky.getContext('2d');
     if (!ctx) return;
@@ -12092,7 +12161,6 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
       ctx.beginPath(); ctx.moveTo(x - sz * 1.6, y); ctx.lineTo(x + sz * 1.6, y); ctx.moveTo(x, y - sz * 1.6); ctx.lineTo(x, y + sz * 1.6); ctx.stroke();
     }
   }
-  try { drawStars(); } catch (e) { /* decorative only */ }
   window.addEventListener('resize', () => { clearTimeout(skyTimer); skyTimer = setTimeout(() => { try { drawStars(); } catch (e) {} }, 150); });
 
   /* ================= Themes ================= */
@@ -12274,7 +12342,7 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
       r: 1.1 + Math.random() * 1.6, ph: Math.random() * Math.PI * 2, sp: .6 + Math.random() * 1.1,
       warm: Math.random() < .55, rot: Math.random() * Math.PI * 2, spin: (Math.random() - .5) * .03, ci: Math.floor(Math.random() * 12)
     }));
-    const fx = themeOf(document.documentElement.dataset.skin).fx;
+    const fx = fx0;
     if (fx && fx.drift === 'fall') flies.forEach(f => { f.vy = .05 + Math.random() * .16; f.vx = (Math.random() - .5) * .3; });
     if (fx && fx.drift === 'drift') flies.forEach(f => { f.vx = (Math.random() < .5 ? -1 : 1) * (.1 + Math.random() * .22); f.vy = (Math.random() - .5) * .05; });
   }
@@ -12354,6 +12422,8 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     ctx.restore();
   }
   function drawFlies(t) {
+    const fx = themeOf(document.documentElement.dataset.skin).fx;
+    if (!fx) return;
     const ctx = fliesCv.getContext && fliesCv.getContext('2d'); if (!ctx) return;
     const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
     if (fliesCv.width !== Math.round(w * dpr) || fliesCv.height !== Math.round(h * dpr)) {
@@ -12365,13 +12435,10 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
       if (f.y > h + 20) { f.y = -20; f.x = Math.random() * w; }
       if (f.x > w + 20) f.x = -20; else if (f.x < -20) f.x = w + 20;
       const glow = .35 + .65 * Math.max(0, Math.sin(t / 1000 * f.sp + f.ph));
-      const fxS = themeOf(document.documentElement.dataset.skin).fx;
-      const pc = fxS && fxS.cols.length > 2 ? fxS.cols[f.ci % fxS.cols.length] : null;
-      if (fxS && fxS.shape) { drawShape(ctx, fxS.shape, f, t, pc || (f.warm ? fxS.cols[0] : fxS.cols[1])); return; }
+      const col = fx.cols.length > 2 ? fx.cols[f.ci % fx.cols.length] : (f.warm ? fx.cols[0] : fx.cols[1]);
+      if (fx.shape) { drawShape(ctx, fx.shape, f, t, col); return; }
       const R = f.r * 7;
       const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, R);
-      const fx = themeOf(document.documentElement.dataset.skin).fx || { cols: ['226,248,140', '150,255,228'] };
-      const col = pc || (f.warm ? fx.cols[0] : fx.cols[1]);
       g.addColorStop(0, `rgba(${col},${.9 * glow})`); g.addColorStop(.18, `rgba(${col},${.45 * glow})`); g.addColorStop(1, `rgba(${col},0)`);
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, R, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = `rgba(250,255,236,${glow})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * .55, 0, Math.PI * 2); ctx.fill();
@@ -12392,18 +12459,24 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
   }
   function startFlies() {
     cancelAnimationFrame(fliesRaf);
-    if (!themeOf(document.documentElement.dataset.skin).fx) return;
+    if (!themeOf(document.documentElement.dataset.skin).fx || getComputedStyle(fliesCv).display === 'none') {
+      flies = [];
+      if (fliesCv.width) fliesCv.width = 0;
+      return;
+    }
     seedFlies();
     if (reduceMotion) { drawFlies(1200); return; }
     if (!document.hidden) fliesRaf = requestAnimationFrame(stepFlies);
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) cancelAnimationFrame(fliesRaf); else startFlies(); });
-  window.addEventListener('resize', () => { seedFlies(); if (reduceMotion) drawFlies(1200); });
+  window.addEventListener('resize', () => { if (flies.length) { seedFlies(); if (reduceMotion) drawFlies(1200); } });
 
   /* ================= Version and What's new ================= */
-  const APP_VERSION = '6.6.0';
+  const APP_VERSION = '6.6.2';
   const CHANGELOG = [
     ['Version 6', [
+      ['6.6.2', '', 'Faster editing and navigation. Hidden panels and background effects do less work, and folder checks reuse unchanged records.'],
+      ['6.6.1', '', 'Faster startup and character opening. Home skips hidden sheet rendering and the rules engine loads faster.'],
       ['6.6.0', '', 'Details brings together Overview, Powers and Story. Use Back and Forward with the arrows, mouse side buttons or Alt + Left and Right.'],
       ['6.5.1', '6.0.0-alpha.8', 'Class levels and calculation settings moved into Powers. Both Creator views follow your theme.'],
       ['6.5.0', '6.0.0-alpha.7', 'Advanced Creator now has direct section navigation and a full-width Show all view.'],
@@ -12551,6 +12624,10 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
   function motionLevel() { const m = document.documentElement.dataset.motion || 'auto'; return m === 'auto' ? (osReduce.matches ? 'off' : 'full') : m; }
   const fullMotion = () => motionLevel() === 'full';
   reduceMotion = motionLevel() === 'off';
+  osReduce.addEventListener?.('change', () => {
+    reduceMotion = motionLevel() === 'off';
+    startFlies();
+  });
   function setMotion(v) {
     document.documentElement.dataset.motion = v;
     try { localStorage.setItem(MOTION_KEY, v); } catch (e) { /* storage unavailable */ }
@@ -12793,9 +12870,9 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
       document.documentElement.dataset.skin = skin;
       document.documentElement.dataset.fam = themeOf(skin).fam;
       try { localStorage.setItem(SKIN_KEY, skin); localStorage.setItem('hsr-path-intensity-fam', themeOf(skin).fam); } catch (e) { /* storage unavailable */ }
+      paintSkin();
       skyW = 0; try { drawStars(); } catch (e) {}
       startFlies();
-      paintSkin();
       if (themeDlg.open && !thEditing) { paintThemeList(); const on = themeDlg.querySelector('.th-card.on .th-pick'); if (on) on.focus(); }
     };
     if (quiet) swap(); else vt(swap);
@@ -12884,8 +12961,8 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
       if (document.documentElement.dataset.skin === 'custom') {
         document.documentElement.dataset.fam = tcCur().fam;
         try { localStorage.setItem('hsr-path-intensity-fam', tcCur().fam); } catch (e) { /* storage unavailable */ }
-        if (full !== false) { skyW = 0; try { drawStars(); } catch (e) {} startFlies(); }
         paintSkin();
+        if (full !== false) { skyW = 0; try { drawStars(); } catch (e) {} startFlies(); }
       }
       syncEditor();
     });
@@ -13041,6 +13118,7 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
   }
   document.documentElement.dataset.fam = themeOf(document.documentElement.dataset.skin).fam;
   paintSkin();
+  try { drawStars(); } catch (e) { /* decorative only */ }
   startFlies();
 
   /* ================= Free-rules data, pickers and details ================= */
@@ -13926,7 +14004,7 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     if (!visits[index]) return;
     cursor=index;
     const v=JSON.parse(visits[index]);
-    if (v.home || !roster.order.includes(v.character) || !openCharacter(v.character)) {
+    if (v.home || !roster.order.includes(v.character) || !openCharacter(v.character, true)) {
       if (!inHome) save();
       inHome=true;
       document.body.classList.add('home');
@@ -13976,8 +14054,14 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
   /* ================= Init ================= */
   document.body.dataset.tab = activeTab;
   hydrate();
-  render();
-  showHome();
+  // Home is already visible. Campaign actions need current numbers, not sheet markup.
+  paintPathArt();
+  paintRosterBits();
+  lastCalc = compute(currentMk());
+  lastDerived = derived(lastCalc);
+  save();
+  paintHome();
+  animIn($('#hcList'));
 }
 if(window.alDesktop?.ready){
   window.alDesktop.ready.then(launchLedger).catch(error=>{

@@ -1,11 +1,12 @@
 [package]
 name = "astral-ledger-preview"
-version = "6.6.0"
+version = "6.6.2"
 edition = "2021"
 [build-dependencies]
 tauri-build = "2"
 [dependencies]
-tauri = "2"
+# Serve the bundled UI directly without decompressing it on each launch.
+tauri = { version = "2", default-features = false, features = ["wry", "common-controls-v6", "dynamic-acl", "x11", "dbus"] }
 serde_json = "1"
 rfd = "0.15"
 

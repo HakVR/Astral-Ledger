@@ -1,7 +1,7 @@
 {
  "productName":"Astral Ledger Preview",
  "identifier":"app.astralledger.preview",
- "version":"6.6.0",
+ "version":"6.6.2",
  "build":{"frontendDist":"../web"},
  "app":{"withGlobalTauri":true,"windows":[{"title":"Astral Ledger Preview","width":1280,"height":860,"minWidth":360,"minHeight":480}]},
  "bundle":{"icon":["icon.ico"]}

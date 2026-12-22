@@ -1,4 +1,31 @@
-﻿# Astral Ledger 6.6.0 verification
+# Astral Ledger 6.6.2 verification
+
+## Windows performance
+
+45 launches of isolated test builds. Each version had nine fresh profiles and six repeat launches. The order rotated each round. Times are medians in milliseconds. Memory is private committed memory across the process tree in MiB, sampled 950 ms after launch during the repeat runs.
+
+| Measurement | Mine 5.6.0 | Codex 6.6.1 | Patch 6.6.2 |
+|---|---:|---:|---:|
+| Fresh Home | 408.5 | 710.3 | 719.1 |
+| Repeat Home | 311.9 | 357.3 | 340.4 |
+| Open character | 31.5 | 29.3 | 21.4 |
+| Open Builder | 31.6 | 33.5 | 33.4 |
+| Launch through Builder | 374.8 | 419.8 | 395.1 |
+| Details then Story | 19.3 | 10.9 | 6.9 |
+| Switch character | 10.6 | 5.4 | 4.8 |
+| Five Play panels | 33.2 | 39.5 | 31.6 |
+| Ten name edits | 24.0 | 35.0 | 20.4 |
+| Creator plus three steps | 28.7 | 43.5 | 38.4 |
+| Save tab | 6.9 | 8.3 | 6.3 |
+| Private MiB | 365.8 | 377.4 | 376.8 |
+
+Home measures process creation until a character button has layout after dismissing the intro. Other actions use repeat runs and force layout after each interaction. Launch through Builder uses the median of per-run sums. Each fresh profile had a new browser folder, with Windows caches left intact. Fresh times varied widely, from 623 to 1309 ms for 6.6.2. No clear fresh-start or memory improvement. The first page script started about 116 ms later than Electron on repeat runs. That remains a major source of startup time.
+
+The samples use hidden instrumented copies, sample characters, the project Electron runtime for Mine and disabled page transitions. They exclude human input and physical display presentation. Private memory is a snapshot, not peak RAM. The expanded interaction sequence differs from prior releases. Compare only within this table.
+
+Raw data in startup-lab/662-main.csv and startup-lab/662-fresh.csv. Run node startup-lab/compare.cjs to prepare isolated copies. Build the codex and patch comparison crates in release mode with src-tauri/target as CARGO_TARGET_DIR. Run startup-lab/compare.ps1 using PowerShell 7 with the defaults and then with -Fresh 6 -Warm 0. Save timings.csv separately after each run.
+
+## Regression checks
 
 All saves used for tests were fixtures, generated characters or records in isolated profiles. The reference for behavior was the previous desktop preview, based on the 5.6.0 campaign rules and earlier dice fixes.
 
@@ -9,20 +36,20 @@ All saves used for tests were fixtures, generated characters or records in isola
 | Homebrew | Class, subclass, weapon, spell, item, species and feat created, then restored to an isolated profile at 375 and 1366 pixels. |
 | Creator and Play | Checked the equipment handoff, all 66 written Path tiers in Creator, changing Hunt archetypes and using Sword of Damocles in Play. |
 | Navigation and character creation | Checked all three main tabs, all three Details sections, three Builder modes, nine steps, Guided and Advanced, Back and Next, viewport bounds and character persistence after reload at four widths using Discord Dark and Firefly. |
-| WebAssembly tests with Node | 11 tests passed, including 6,160 Intensity comparisons over four methods, 100 coin exchanges, independent rule assertions and fixed rolls |
-| JavaScript reference comparison | 142 supplied test records and 560 generated cases. Zero rejected, zero mismatches on compared fields |
+| WebAssembly tests with Node | 12 tests passed, including 6,160 Intensity comparisons over four methods, 100 coin exchanges, independent rule assertions and fixed rolls |
+| JavaScript reference comparison | 560 generated cases. Zero rejected, zero mismatches on compared fields |
 | SQLite | Passed one-time migration, 12 MB record, failed transaction rollback, removal and reopen |
 | Desktop bridge simulation | Passed batched writes, edits during save, failed close and retry |
 | Backup and deletion | Passed campaign ID remapping, log and dice history, archive, pins, tags, deletion, restore and removal confirmation |
 | Rust folder test | Passed path restrictions, stale timestamp rejection, read/write, rename, removal and recovery copies |
 | Windows WebView2 smoke build | Started hidden, ran the engine, edited notes at close and verified the edit in both SQLite and JSON in a temporary profile |
-| Interface and file bridge simulation | Passed Firefly and Sylvia-Lynx load, switching, Foundry Actor generation, external rename, missing file prompt, recreation, competing edits, valid and invalid quick rolls |
+| Interface and file bridge simulation | Passed generated character load, switching, Foundry Actor generation, external rename, missing file prompt, recreation, competing edits, valid and invalid quick rolls |
 | Gameplay flows in the shared interface and standalone HTML | Passed at 375, 768, 1366 and 2544 CSS pixels in isolated Chromium windows |
 | Campaign rules | Exercised 66 tier views across 11 written Paths, 140 generic card records, personalized card data, disabled unfinished Paths, six Rules tabs, three main tabs, eight sheet tabs |
 | Game actions | Verified canceled and confirmed concentration replacement, Sword of Damocles, both rest lengths, Amber, Wayfinder, Ruin, Hunger, Feed, initiative, advancing a round and reopening a character |
 | PDF and ZIP | Verified PDF signatures with a test canvas in A4 and Letter formats, and ZIP signature. No physical printing |
 
-The comparison checks Intensity terms, class statistics, saving throws, skills, spell and pact slots, weapons, rest transitions, suit statistics, currency, class and Path resources, and seeded dice samples. It ignores generated IDs. The storage-filler fixture was parsed for calculations. Filling a real profile to its quota was outside this test.
+The comparison checks Intensity terms, class statistics, saving throws, skills, spell and pact slots, weapons, rest transitions, suit statistics, currency, class and Path resources, and seeded dice samples. It ignores generated IDs. Filling a real profile to its quota was outside this test.
 
 ## Repeat locally
 
@@ -31,7 +58,7 @@ Run from next in PowerShell with the existing project-local compiler and depende
 ~~~powershell
 .\test.ps1
 node --test tests/engine.cjs tests/storage.cjs
-..\node_modules\electron\dist\electron.exe tests/smoke.cjs
+..\node_modules\electron\dist\electron.exe tests/smoke.cjs --generated
 ..\node_modules\electron\dist\electron.exe tests/parity.cjs
 ..\node_modules\electron\dist\electron.exe tests/play.cjs
 .\native-test.ps1
@@ -39,7 +66,7 @@ node --test tests/engine.cjs tests/storage.cjs
 .\build.ps1
 node package.cjs
 ..\node_modules\electron\dist\electron.exe tests/homebrew.cjs --standalone
-..\node_modules\electron\dist\electron.exe tests/layout5.cjs
+..\node_modules\electron\dist\electron.exe tests/navigation.cjs --standalone
 ..\node_modules\electron\dist\electron.exe tests/release-ui.cjs
 ..\node_modules\electron\dist\electron.exe tests/release-ui.cjs --standalone
 ..\node_modules\electron\dist\electron.exe tests/play.cjs --standalone

@@ -1,8 +1,12 @@
-# Astral Ledger 6.6.0
+# Astral Ledger 6.6.2
 
 This Windows x64 preview uses the campaign content from 5.6.0. The Windows app and browser page run the same Rust calculations through WebAssembly. Tauri handles the Windows window and file access. On first use the Windows app copies earlier preview records into SQLite. It leaves the original 5.6.0 Electron profile separate. It does not include the missing 5.7.0 tables.
 
-## New in 6.6.0
+## New in 6.6.2
+
+Play and Creator now update the panels in use. Character summaries are built when needed. Folder checks reuse unchanged records, and hidden theme canvases release their drawing buffers. See TESTS.md for measured timings and limitations.
+
+## Navigation
 
 Use the arrows, mouse side buttons or Alt + Left/Right to revisit screens. Details includes Overview, Powers and Story.
 
@@ -20,7 +24,7 @@ Back up everyone includes the shared library. The backup can include private con
 
 ## Sheet layout
 
-Close older previews before starting 6.6.0. Versions 6.2.0 through 6.6.0 share the same preview database. Keep a separate Back up everyone file before switching versions.
+Close older previews before starting 6.6.2. Versions 6.2.0 through 6.6.2 share the same preview database. Keep a separate Back up everyone file before switching versions.
 
 Open Builder and choose Play to see the compact sheet on wide windows. On narrower screens the controls stack and Skills is available in the sheet navigation. Classic sheet remains available for printing.
 
@@ -28,7 +32,7 @@ In Builder, choose Creator and Guided. Settings, Class, Background, Species, Abi
 
 ## Try it
 
-1. On Windows 10 or 11 x64, close older previews. Extract the entire ZIP. Keep WebView2Loader.dll beside Astral Ledger Preview.exe. Microsoft Edge WebView2 Runtime is required.
+1. On Windows 10 or 11 x64, close older previews. Extract the Setup ZIP and run Astral Ledger Setup 6.6.2.exe. If using the portable version, keep WebView2Loader.dll beside Astral Ledger Preview.exe. Microsoft Edge WebView2 Runtime is required.
 2. Open Astral Ledger Preview.exe. The unsigned preview uses a separate roster. An empty profile starts with a sample character.
 3. To bring in 5.6.0 characters, use Load from file with a copy of an exported single character or an all-character backup. Avoid Foundry Actor files. Check your sheet, powers and counters before using it in play.
 4. Open Characters folder and choose Check now before closing if you need the latest JSON immediately. The folder defaults to Documents\Astral Ledger Preview\Characters. Changing the folder selects a parent for a dedicated preview subfolder.
@@ -46,4 +50,4 @@ The standalone HTML uses browser storage with browser quotas. The desktop databa
 
 The web directory can be served as static files together. The Rust host is in src-tauri. The local build.ps1 and test.ps1 use the project-local Windows GNU tools cache and locked Cargo dependencies. On another PC with a standard Windows MSVC Rust setup and Tauri build prerequisites, use cargo build --release --locked and cargo test --release --locked inside src-tauri. The smoke feature is exclusively for a hidden temporary-profile test executable. Run build.ps1 again before packaging. The JavaScript integration test uses the original project's Electron runtime with a temporary profile and fake folder bridge.
 
-The engine crate in engine/src builds for wasm32-unknown-unknown. The engine.ps1 script rebuilds web/engine.js from Rust, and web/rules.js loads the embedded binary without network access. JavaScript still handles UI events, character state, reference and class content, choice controls, Path descriptions and conditional displays, save compatibility, and export formatting. The standalone HTML embeds the engine and omits the native file bridge. Use a separate browser profile when testing alongside a browser copy of 5.6.0 because local storage keys are intentionally compatible. No speed or memory benchmarks have been taken.
+The engine crate in engine/src builds for wasm32-unknown-unknown. The engine.ps1 script rebuilds web/engine.js from Rust, and web/rules.js loads the embedded binary without network access. JavaScript still handles UI events, character state, reference and class content, choice controls, Path descriptions and conditional displays, save compatibility, and export formatting. The standalone HTML embeds the engine and omits the native file bridge. Use a separate browser profile when testing alongside a browser copy of 5.6.0 because local storage keys are intentionally compatible. See TESTS.md for the isolated startup and memory measurements.

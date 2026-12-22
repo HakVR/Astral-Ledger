@@ -55,7 +55,27 @@ async function exercise(){
  click('feed');check(b.res.hunger===0&&b.hpTemp===7,'feed');
  for(const id of TAB_IDS){setTab(id);render();check(document.body.dataset.tab===id,id)}
  setTab('builder');
- for(const [tab] of SUBTABS){shTab=tab;render()}
+ for(const [tab] of SUBTABS){
+   shTab=tab;render();
+   if(tab==='spells')check($('#castCards').textContent.length && $('#spBook').children.length,'spellbook after switch');
+   if(tab==='inventory')check($('#gearFields').parentElement===$('#st-inventory') && $('#wtSum').textContent.length,'inventory after switch');
+   if(tab==='features')check($('#featList').children.length && $('#pathNums').children.length,'features after switch');
+   if(tab==='notes')check($('#shNotes').value===b.notes,'notes after switch');
+ }
+ const previousName=state.name;
+ $('#shName').value='Fresh summary';$('#shName').dispatchEvent(new Event('input',{bubbles:true}));
+ check(state.name==='Fresh summary','edit in Play');
+ const previousCopy=copyText;
+ let copied='';
+ try {
+   copyText=text=>{copied=text};
+   $('#copyTop').click();
+ } finally { copyText=previousCopy; }
+ check(copied.includes('Fresh summary'),'top copy uses current Play data');
+ $('#tab-share').click();
+ check($('#mdOut').value===copied && mdShort.includes('Fresh summary'),'current summary after editing');
+ $('#tab-builder').click();
+ $('#shName').value=previousName;$('#shName').dispatchEvent(new Event('input',{bubbles:true}));
  let cards=0,tiers=0,attacks=0;
  for(const path of WRITTEN){
   state.path=path;hydrate();render();

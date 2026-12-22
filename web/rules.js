@@ -1,6 +1,13 @@
 // Rust owns computation. Keep one synchronous WASM instance for the sheet and exports.
 window.rules = (() => {
-  const bytes = Uint8Array.from(atob(window.ledgerModule), c => c.charCodeAt(0));
+  function decodeModule(base64) {
+    if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(base64);
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+  const bytes = decodeModule(window.ledgerModule);
   delete window.ledgerModule;
   const { exports: engine } = new WebAssembly.Instance(new WebAssembly.Module(bytes), {
     env: { random: () => Math.random() }
