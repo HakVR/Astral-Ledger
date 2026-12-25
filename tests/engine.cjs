@@ -135,3 +135,36 @@ test('XP, class and item modifiers',()=>{
  assert.equal(check('resource',{k:'binsp',l:5,cha:4}).rest,'short');
  assert.equal(check('point',{STR:15,DEX:15,CON:15,INT:8,WIS:8,CHA:8}),27);
 });
+const stats=(build,rows,more={})=>check('stats',{build:{base:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},bonus:{},ovr:{},skills:{},cpicks:{},coins:{},speed:30,ruleset:'2014',...build},
+ rows:rows.map((r,i)=>({i,start:i===0,sub:'',...r})),classSaves:[],inc:{},L:rows.reduce((n,r)=>n+r.level,0),effects:[],skills:[],...more});
+test('every level grants at least one HP',()=>{
+ const con=CON=>({base:{STR:10,DEX:10,CON,INT:10,WIS:10,CHA:10}});
+ assert.equal(stats(con(2),[{key:'wizard',level:2,hd:6}]).hpMax,3);
+ const fighter=[{key:'fighter',level:1,hd:10}];
+ assert.equal(stats(con(4),fighter).hpMax,7);
+ const step=check('level',{level:1,hd:10,mode:'roll',roll:1,con:-3,bonus:0});
+ assert.equal(stats({...con(4),hpBonus:step.bonus},[{key:'fighter',level:2,hd:10}]).hpMax,8);
+ assert.equal(stats(con(14),[{key:'rogue',level:12,hd:8}]).hpMax,87);
+ assert.equal(check('level',{level:3,hd:10,mode:'manual',manual:10,con:2}).bonus,4);
+});
+test('class movement looks at worn armor, not a typed AC',()=>{
+ const monk=[{key:'monk',level:2,hd:8}],barb=[{key:'barbarian',level:5,hd:12}];
+ const wear=(name,kind)=>[{armor:name},{worn:[name,kind,11,0,false]}];
+ assert.equal(stats({},monk).speed,40);
+ assert.equal(stats({acOverride:18},monk).speed,40);
+ assert.equal(stats({shield:true},monk).speed,30);
+ let [b,m]=wear('Leather','light');assert.equal(stats(b,monk,m).speed,30);assert.equal(stats(b,barb,m).speed,40);
+ [b,m]=wear('Chain mail','heavy');assert.equal(stats(b,barb,m).speed,30);
+});
+test('item order never changes a score and Primal Champion never lowers one',()=>{
+ const amulet=check('magic',{mi:'Amulet of Health'}),stone=check('magic',{mi:'Ioun Stone of Fortitude'}),belt=check('magic',{mi:'Belt of Storm Giant Strength'});
+ const con=effects=>stats({},[{key:'fighter',level:1,hd:10}],{effects}).score.CON;
+ assert.equal(con([amulet,stone]),19);assert.equal(con([stone,amulet]),19);
+ const b=effects=>stats({base:{STR:20,DEX:10,CON:16,INT:10,WIS:10,CHA:10}},[{key:'barbarian',level:20,hd:12}],{effects}).score;
+ assert.deepEqual([b([]).STR,b([]).CON,b([belt]).STR],[24,20,29]);
+});
+test('critical dice double past 1000',()=>{
+ assert.equal(check('damageRoll',{expr:'501d1',crit:true}).total,1002);
+ assert.equal(check('damageRoll',{expr:'1000d1',crit:true}).total,2000);
+ assert.equal(check('damageRoll',{expr:'5000d1',crit:false}).total,1000);
+});

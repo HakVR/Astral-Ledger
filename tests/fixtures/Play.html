@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Astral Ledger · Play preview</title>
+<style>
+*{box-sizing:border-box}body{--mint:#78ead5;--pink:#ffa1c9;--line:#264240;--dim:#a2bcba;background:radial-gradient(ellipse at 65% 0,#102c2c,transparent 65%),#050e11;color:#edf9f6;margin:0;font:16px 'Segoe UI',sans-serif;min-height:100vh}
+main,header{max-width:1160px;width:94%;margin:auto}header,section,.line,nav,button,.stat,.hp{display:flex;align-items:center}header{height:72px;gap:12px;font-size:20px;font-weight:600}header small{margin-left:auto}
+small,dt,.cap{font-size:12px;font-weight:600;letter-spacing:1.45px;text-transform:uppercase;color:var(--dim)}
+svg{display:block}header svg{width:39px;color:var(--mint)}
+section,article{border-radius:16px;border:1px solid var(--line);background:#0c191bf5;overflow:hidden}
+section{position:relative;background:linear-gradient(105deg,#0c2325,#164044 75%,#213741);padding:28px 34px;min-height:176px}
+#sky{position:absolute;right:0;bottom:0;height:100%;width:76%;mask-image:linear-gradient(90deg,transparent,#000 45%)}.identity{position:relative;text-shadow:0 2px 9px #041113}
+h1,h2,p{margin:0}h1{font:500 44px/1.24 'Century Gothic','Segoe UI',sans-serif;letter-spacing:-1.4px;margin:5px 0 8px}h2{font-size:18px;font-weight:600}
+.mint,button strong{color:var(--mint)}p{color:#cae2de}.line{justify-content:space-between;gap:8px}
+.grid{display:grid;grid-template-columns:1.85fr 1fr;gap:18px;margin:18px 0}
+article{padding:22px 24px}aside{display:grid;gap:18px;align-content:start}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin:0 0 22px}.stat{justify-content:center;gap:12px;border-right:1px solid var(--line)}.stat:last-child{border:none}.stat b{font-size:23px;font-weight:600}
+button,input{font:inherit;color:inherit;border:1px solid #31524f;border-radius:9px;background:#122729;min-height:44px;justify-content:center;cursor:pointer;gap:6px;padding:7px 13px}
+button:hover{background:#20433f;border-color:var(--mint)}button:active{transform:translateY(1px)}:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+nav{gap:26px;border-bottom:1px solid var(--line);margin-bottom:6px}
+nav button{color:var(--dim);background:transparent;border:none;border-radius:0;border-bottom:3px solid transparent;font-weight:600;padding:10px 3px}
+nav [aria-pressed=true]{color:white;border-color:var(--pink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 90px 114px;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:19px 0}
+.row:last-child{border:none}.row b{font-weight:600}.sub{display:block;font-size:14px;color:var(--dim);margin-top:5px}
+.row button:first-of-type,.heal{background:#173a36;color:var(--mint);border-color:#32605a}.row button:hover,.heal:hover{background:#25554f}
+.labels{padding:16px 0 0;border:0;text-align:center}.labels span:first-child{text-align:left}
+.hp{margin-top:10px;gap:8px;color:var(--dim)}.hp b{font-size:32px;color:white;font-weight:600}
+progress{width:100%;height:8px;border:none;border-radius:10px;overflow:hidden;display:block;margin:10px 0 18px;background:#263c3c;accent-color:var(--mint)}
+progress::-webkit-progress-bar{background:#263c3c}progress::-webkit-progress-value{background:linear-gradient(90deg,#37bda8,#8ef4db)}
+input{min-width:0;width:28%;text-align:center;background:#071315;cursor:text}form button{flex:1;font-weight:600}.hurt{color:var(--pink);background:#372430;border-color:#66394f}.hurt:hover{background:#4e2a3f}
+#recent{font-size:14px}#recent .line{padding-top:12px;color:var(--dim)}#recent b{font-size:18px;color:white}#recent .line:first-child b{color:var(--mint);font-size:26px}
+#recent:empty:after{content:'Choose an attack, check or spell to roll.';display:block;color:var(--dim);margin-top:14px;line-height:1.6}
+#result{margin-top:16px;min-height:22px;font-size:15px;color:var(--mint)}#result:empty{display:none}
+footer{color:var(--dim);font-size:13px;text-align:center;padding:0 0 20px}
+#checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}#checks button{justify-content:space-between}.spell{padding:12px 0;border-bottom:1px solid var(--line)}.spell button{min-width:90px}
+@media(max-width:960px){.grid{grid-template-columns:1.5fr 1fr}article{padding:18px 14px}.stat{flex-direction:column;gap:3px}.row{grid-template-columns:minmax(0,1fr) 70px 90px;gap:7px}button{padding:7px 9px}}
+@media(max-width:760px){header{height:56px;font-size:17px}header svg{width:32px}section{padding:16px;min-height:126px}#sky{width:100%;opacity:.72}h1{font-size:30px}p{font-size:14px}.grid{display:flex;flex-direction:column;gap:12px;margin:12px 0}aside{display:contents}#health{order:-1;display:grid;grid-template-columns:1fr 1.6fr;column-gap:16px;align-items:center}#health h2{font-size:14px}.hp{margin:0;font-size:14px}.hp b{font-size:23px}progress{margin:2px 0 0}form{grid-column:2;grid-row:1/4}.stats{margin-bottom:8px}.row{padding:13px 0}.labels{padding:9px 0 0}.cap,small{font-size:10px}nav{justify-content:space-around;gap:3px}article{padding:14px}.line{gap:5px}button,input{padding:6px;font-size:14px}.sub{font-size:12px}#checks{gap:6px}#checks button{font-size:13px}}
+@media(max-width:460px){#health{grid-template-columns:1fr auto}form{grid-column:1/3;grid-row:auto;margin-top:10px}progress{grid-column:1/3}.row{grid-template-columns:minmax(0,1fr) 58px 78px}.stat small{letter-spacing:.6px}}
+</style>
+<header><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 24Q11 20 22 26Q33 20 42 24V38Q31 34 22 40Q12 34 2 38ZM22 26V40"/><path fill="currentColor" stroke="none" d="M22 0L25 11L36 14L25 17L22 28L19 17L8 14L19 11Z"/><circle cx="35" cy="6" r="2" fill="#ffa1c9" stroke="none"/></svg>Astral Ledger<small>Play preview</small></header>
+<main>
+<section>
+<svg id="sky" viewBox="0 0 830 180" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+<defs><radialGradient id="glow"><stop stop-color="#86efd5" stop-opacity=".55"/><stop offset="1" stop-color="#49c9bd" stop-opacity="0"/></radialGradient><linearGradient id="light" x2="0" y2="1"><stop stop-color="#e5fff2"/><stop offset="1" stop-color="#71bfb7"/></linearGradient><path id="pine" d="M0 0L-6 20L-3 18L-11 35L-6 32L-15 48L-9 46L-19 63H19L9 46L15 48L6 32L11 35L3 18L6 20Z"/></defs>
+<circle cx="642" cy="90" r="200" fill="url(#glow)"/><g id="stars"/><circle cx="642" cy="90" r="61" fill="url(#light)"/>
+<g fill="none" stroke="#d4fff6" opacity=".45"><circle cx="642" cy="90" r="70"/><ellipse cx="642" cy="90" rx="193" ry="26" transform="rotate(-17 642 90)"/><path d="M220 88L323 34L381 79L454 48L497 65"/></g>
+<g fill="#ffbad4"><circle cx="323" cy="34" r="3"/><circle cx="381" cy="79" r="2.5"/><circle cx="497" cy="65" r="2"/><path d="M454 35L456 46L466 48L456 50L454 61L452 50L442 48L452 46Z"/></g>
+<path fill="#34716f" d="M120 180L350 127L410 137L519 79L547 97L565 90L638 132L697 101L778 126L830 100V180Z"/>
+<path fill="#1c4b50" d="M170 180L410 101L479 138L515 121L580 153L638 112L659 119L753 61L830 101V180Z"/>
+<path fill="#102f35" d="M0 180L338 126L430 156L500 139L596 168L733 120L830 82V180Z"/><g id="trees" fill="#0a2229"/>
+</svg>
+<div class="identity"><small class="mint">The Hunt &nbsp; ◆ &nbsp; Level 3</small><h1>Sample Ranger</h1><p>Ranger &nbsp;·&nbsp; Gloom Stalker</p></div></section>
+<div class="grid"><article>
+<div class="stats"><div class="stat"><small>Armor class</small><b>15</b></div><div class="stat"><small>Initiative</small><b>+9</b></div><div class="stat"><small>Speed</small><b>30 ft</b></div></div>
+<nav aria-label="Play actions"><button aria-pressed="true">Attacks</button><button aria-pressed="false">Checks</button><button aria-pressed="false">Spells</button></nav>
+<div id="actions"></div><div role="status" id="result"></div>
+</article><aside><article id="health"><h2>Hit points</h2><div class="hp"><b id="current">24</b> / 31</div><progress aria-label="Hit points" max="31" value="24"></progress>
+<form class="line"><input type="number" aria-label="Hit point amount" value="5" required min="1" max="999"><button class="heal" value="1">Heal</button><button class="hurt" value="-1">Damage</button></form>
+</article><article><h2>Recent rolls</h2><div id="recent"></div></article></aside></div>
+<footer>Sample character · Changes reset when you reload</footer></main>
+<script>
+const $=s=>document.querySelector(s);
+let seed=18;const rnd=()=> (seed=seed*16807%2147483647)/2147483647;
+for(let i=0;i<115;i++)$('#stars').innerHTML+='<circle fill="white" opacity="'+rnd()+'" cx="'+rnd()*830+'" cy="'+rnd()*147+'" r="'+(.3+rnd())+'"/>';
+for(let i=0;i<115;i++){const x=200+rnd()*650,k=(.17+Math.pow(Math.abs(x-565)/270,3)*1.5)*(.45+rnd());$('#trees').innerHTML+='<use href="#pine" transform="translate('+x+' '+(183-60*k)+') scale('+k+')"/>'}
+const weapons=[['Longbow','150 / 600 ft',8,1,8],['Hunting rifle','80 / 240 ft',8,2,10],['Shortsword','Melee · 5 ft',6,1,6]];
+const checks=[['Initiative',9],['Stealth',6],['Perception',5],['Survival',7],['Insight',7],['Arcana',5],['Athletics',2],['Nature',5]];
+let slots=3,focus='',page=0,hp=24;
+const spells=[['Fire Bolt','Cantrip · 120 ft'],['Hunter’s Mark','1st level · Concentration'],['Absorb Elements','1st level · Reaction'],['Ensnaring Strike','1st level · Concentration']];
+const btn=(label,action)=>'<button data-act="'+action+'">'+label+'</button>';
+function draw(){
+$('nav').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',page===i));
+$('#actions').innerHTML=page===0?'<div class="row labels cap"><span>Weapon</span><span>To hit</span><span>Damage</span></div>'+weapons.map(([n,d,m,q,s],i)=>'<div class="row"><div><b>'+n+'</b><span class="sub">'+d+'</span></div>'+btn('+'+m,'hit'+i)+btn(q+'d'+s+' + 4','dmg'+i)+'</div>').join(''):page===1?'<div id="checks">'+checks.map(([n,m],i)=>btn(n+' <strong>+'+m+'</strong>','chk'+i)).join('')+'</div>':'<div class="line spell"><b>Level 1 slots</b><span class="mint">'+slots+' / 3</span></div>'+spells.map(([n,d],i)=>'<div class="line spell"><div>'+n+'<span class="sub">'+d+'</span></div>'+btn(!i?'1d10':focus===n?'End':'Cast','spl'+i)+'</div>').join('');
+}
+$('nav').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{page=i;draw();$('#result').textContent=focus?'Concentrating on '+focus:''});
+function roll(name,q,s,m){
+const dice=Array.from({length:q},()=>Math.floor(Math.random()*s)+1),total=dice.reduce((a,b)=>a+b,m);
+$('#result').textContent=name+' · '+dice.join(' + ')+(m?' + '+m:'')+' = '+total;
+const r=document.createElement('div');r.className='line';r.innerHTML='<span>'+name+'</span><b>'+total+'</b>';$('#recent').prepend(r);if($('#recent').children.length>4)$('#recent').lastChild.remove();
+}
+$('#actions').onclick=e=>{
+const b=e.target.closest('button');if(!b)return;
+const op=b.dataset.act.slice(0,3),i=+b.dataset.act.slice(3),w=weapons[i];
+if(op==='hit')roll(w[0]+' attack',1,20,w[2]);
+if(op==='dmg')roll(w[0]+' damage',w[3],w[4],4);
+if(op==='chk')roll(checks[i][0],1,20,checks[i][1]);
+if(op==='spl'){
+const n=spells[i][0];
+if(!i)return roll(n+' damage',1,10,0);
+if(focus===n){focus='';$('#result').textContent='Concentration ended'}
+else if(!slots){$('#result').textContent='No spell slots remaining';return}
+else {if(i!==2){if(focus&&!confirm('End '+focus+' and cast '+n+'?'))return;focus=n}slots--;$('#result').textContent=n+' cast · '+slots+' slots left'}
+draw()
+}};
+$('form').onsubmit=e=>{e.preventDefault();if(!e.submitter)return;hp=Math.max(0,Math.min(31,hp+Number(e.submitter.value)*Number($('input').value)));$('#current').textContent=hp;$('progress').value=hp};
+draw();
+</script></html>

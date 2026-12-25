@@ -1,6 +1,12 @@
 const fs=require('fs'),assert=require('assert/strict');
 process.chdir(__dirname+'/..');
-const read=n=>fs.readFileSync('Astral-Ledger-6.0.0-alpha.'+n+'.html','utf8');
+// Compares archived alpha builds, which are not in the repository. Point LEDGER_HISTORY at the folder that holds them.
+const history=process.env.LEDGER_HISTORY||'.';
+const read=n=>{
+ const file=require('path').join(history,'Astral-Ledger-6.0.0-alpha.'+n+'.html');
+ if(!fs.existsSync(file)){console.log('SKIPPED: '+file+' is missing. Set LEDGER_HISTORY to the folder with the archived alpha pages.');process.exit(0)}
+ return fs.readFileSync(file,'utf8');
+};
 const old=read(3),fresh=read(4);
 const html=fresh.replace(/<style id="creator-layout">[\s\S]*?<\/style>\r?\n/,'').replace("const APP_VERSION = '6.0.0-alpha.4'","const APP_VERSION = '6.0.0-alpha.3'").replace(/      \['6\.0\.0-alpha\.4',.*\r?\n/,'');
 if(old!==html){

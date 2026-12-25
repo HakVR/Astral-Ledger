@@ -1,0 +1,254 @@
+{
+ "app": "path-intensity-calculator",
+ "version": 1,
+ "characterId": "sample",
+ "appVersion": "6.8.1",
+ "savedAt": "2026-01-01T00:00:00.000Z",
+ "state": {
+  "v": 3,
+  "name": "Sample Ranger",
+  "path": "Hunt",
+  "customPath": "",
+  "mobile": "",
+  "saveAbility": "",
+  "classes": [
+   {
+    "id": "c11zw0wh",
+    "name": "Ranger",
+    "level": 3,
+    "sub": "Gloom Stalker"
+   }
+  ],
+  "method": "standard",
+  "narrative": "A",
+  "dipMax": 2,
+  "approvedFor": null,
+  "choices": {},
+  "checks": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "languages": [
+   "Common"
+  ],
+  "build": {
+   "species": "Half-Elf",
+   "subrace": "",
+   "size": "Medium",
+   "speed": 30,
+   "darkvision": 0,
+   "classDv": 0,
+   "background": "Sage",
+   "alignment": "",
+   "xp": 0,
+   "method": "array",
+   "base": {
+    "STR": 14,
+    "DEX": 18,
+    "CON": 16,
+    "INT": 16,
+    "WIS": 20,
+    "CHA": 15
+   },
+   "bonus": {
+    "STR": 0,
+    "DEX": 0,
+    "CON": 0,
+    "INT": 0,
+    "WIS": 0,
+    "CHA": 0
+   },
+   "hpReduction": 0,
+   "injuries": [],
+   "injuryRule": false,
+   "massiveRule": false,
+   "damageDefenses": {},
+   "critRule": "double",
+   "startIdx": 0,
+   "hdOverride": {},
+   "hpBonus": 0,
+   "hpMaxOverride": null,
+   "hpSources": [],
+   "toughMode": "auto",
+   "hpCur": null,
+   "hpTemp": 0,
+   "hdSpent": {},
+   "acOverride": null,
+   "shield": false,
+   "inspiration": false,
+   "saveProf": null,
+   "skills": {
+    "Insight": 1,
+    "Perception": 1,
+    "Stealth": 1,
+    "Survival": 1
+   },
+   "memoriaAbility": "",
+   "memBonus": 0,
+   "asiPicks": [],
+   "bgx": null,
+   "armor": "Leather",
+   "cres": {},
+   "cpicks": {
+    "styleF": "",
+    "styleP": "",
+    "styleR": "",
+    "meta": [],
+    "inv": [],
+    "pact": ""
+   },
+   "ruleset": "2014",
+   "bg24asi": null,
+   "extras": [],
+   "encVar": false,
+   "suit": {
+    "on": false,
+    "air": null,
+    "parts": {
+     "air": "factory",
+     "sensor": "factory",
+     "material": "factory",
+     "lights": "factory",
+     "servos": "factory",
+     "helmet": "factory"
+    },
+    "scrap": {
+     "c": 0,
+     "u": 0,
+     "r": 0,
+     "l": 0,
+     "x": 0
+    }
+   },
+   "qr": [],
+   "taste": "",
+   "res": {},
+   "lineage": null,
+   "ovr": {},
+   "deathS": 0,
+   "deathF": 0,
+   "conditions": [],
+   "conc": null,
+   "exhaustion": 0,
+   "defenses": "",
+   "senses": "",
+   "prof": {
+    "armor": "",
+    "weapons": "",
+    "tools": "",
+    "languages": "Common"
+   },
+   "attacks": [
+    {
+     "id": "a1",
+     "name": "Longbow",
+     "hit": "+8",
+     "dmg": "1d8 + 4 piercing",
+     "notes": "Range (150/600)",
+     "wpn": "",
+     "mb": 0
+    }
+   ],
+   "spells": [
+    {
+     "id": "s1",
+     "name": "Cure Wounds",
+     "level": 1,
+     "school": "Evocation",
+     "prep": true,
+     "time": "1 action",
+     "range": "Touch",
+     "notes": ""
+    },
+    {
+     "id": "s2",
+     "name": "Hunter's Mark",
+     "level": 1,
+     "school": "Divination",
+     "prep": true,
+     "time": "1 bonus action",
+     "range": "90 feet",
+     "notes": ""
+    }
+   ],
+   "slotsUsed": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0
+   },
+   "pactUsed": 0,
+   "items": [
+    {
+     "id": "i1",
+     "name": "Longbow",
+     "qty": 1,
+     "wt": 2,
+     "eq": true,
+     "notes": "",
+     "mi": "",
+     "na": false,
+     "att": false,
+     "ch": 0,
+     "chu": 0,
+     "fac": 0,
+     "fsv": 0
+    },
+    {
+     "id": "i2",
+     "name": "Arrow",
+     "qty": 20,
+     "wt": 0.05,
+     "eq": false,
+     "notes": "",
+     "mi": "",
+     "na": false,
+     "att": false,
+     "ch": 0,
+     "chu": 0,
+     "fac": 0,
+     "fsv": 0
+    }
+   ],
+   "coins": {
+    "cp": 0,
+    "sp": 0,
+    "ep": 0,
+    "gp": 0,
+    "pp": 0
+   },
+   "featHidden": [],
+   "featEdits": {},
+   "customFeats": [],
+   "desc": {
+    "player": "",
+    "age": "",
+    "height": "",
+    "weight": "",
+    "eyes": "",
+    "skin": "",
+    "hair": "",
+    "gender": "",
+    "faith": "",
+    "personality": "",
+    "ideals": "",
+    "bonds": "",
+    "flaws": "",
+    "appearance": "",
+    "backstory": "",
+    "allies": "",
+    "treasure": ""
+   },
+   "notes": "",
+   "portrait": ""
+  },
+  "notes": ""
+ }
+}

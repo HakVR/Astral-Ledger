@@ -14,6 +14,9 @@ concurrency:
 jobs:
   package:
     runs-on: ubuntu-latest
+    concurrency:
+      group: release-announcements
+      cancel-in-progress: false
     outputs:
       standalone: ${{ steps.publish.outputs.standalone }}
     defaults:
@@ -24,7 +27,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Test actor imports, rolls and health
-        run: node --test tests/play.mjs
+        run: node --test tests/*.mjs
       - name: Check manifest and build install ZIP
         run: |
           set -euo pipefail
@@ -44,18 +47,45 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          # Prints missing, prerelease or stable. Any other failure stops here, before anything is published.
+          release_state() {
+            local out
+            if out=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$1" --jq 'if .prerelease then "prerelease" else "stable" end' 2>&1); then
+              echo "$out"
+            elif grep -q 'HTTP 404' <<<"$out"; then
+              echo missing
+            else
+              echo "Could not look up $1: $out" >&2
+              return 1
+            fi
+          }
+          # Foundry reads this copy, so a version is only offered once its ZIP can be downloaded.
+          publish_manifest() {
+            local state
+            state=$(release_state foundry-manifest)
+            if [[ "$state" == missing ]]; then
+              gh release create foundry-manifest module.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+                --title "Foundry install manifest" --notes "Always points Foundry at the newest complete Path Intensity release."
+            else
+              gh release upload foundry-manifest module.json --repo "$GITHUB_REPOSITORY" --clobber
+            fi
+          }
+          existing=$(release_state "$TAG")
+          if [[ "$existing" != missing ]]; then
+            publish_manifest
             echo "Existing release preserved. Increment module.json version and download tag for a new release."
             exit 0
           fi
           app=$(jq -er .version ../src-tauri/tauri.conf.json)
           paired=""
-          if ! gh release view "v$app" --json isDraft,isPrerelease --jq '.isDraft == false and .isPrerelease == false' | grep -qx true; then
+          appstate=$(release_state "v$app")
+          if [[ "$appstate" != stable ]]; then
             paired="<!-- paired-app:v$app -->"
           fi
           gh release create "$TAG" module.json hsr-path-intensity.zip --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --latest=false --title "Astral Ledger for Foundry $VERSION" \
             --notes "Install or update Path Intensity from Foundry Setup using the manifest URL $(jq -r .manifest module.json). See https://github.com/$GITHUB_REPOSITORY/tree/$TAG/foundry for module details and compatibility. $paired"
+          publish_manifest
           # An unreleased app version means its upcoming release will announce both.
           if [[ -z "$paired" ]]; then
             echo "standalone=$TAG" >> "$GITHUB_OUTPUT"

@@ -5,7 +5,7 @@ const src=path.resolve(__dirname,'../web');
 for(const name of ['desktop','engine','rules'])fs.copyFileSync(path.join(src,name+'.js'),path.join(tmp,name+'.js'));
 const page=path.join(tmp,'index.html');
 fs.writeFileSync(page,fs.readFileSync(path.join(src,'index.html'),'utf8').replace('  /* ================= Init ================= */',()=> 'window.audit={offerLoad,applyLoad,closeIntro,hideHome,setTab,setSkin,setShMode,goStep,render,get state(){return state}};'));
-const data=fs.readFileSync(path.resolve(__dirname,'../../test-characters/Sylvia-Lynx-character.json'),'utf8');
+const data=fs.readFileSync(path.join(__dirname,'fixtures/sample-character.json'),'utf8');
 app.whenReady().then(async()=>{
  const failures=[];
  for(const width of [1366,375]){

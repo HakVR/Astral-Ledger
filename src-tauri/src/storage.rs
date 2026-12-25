@@ -156,7 +156,17 @@ pub fn run(
             if !obj["state"]["classes"].is_array() {
                 return Err(invalid("Expected a character"));
             }
-            let tmp = dir.join(format!(".{}-{}.saving", std::process::id(), name));
+            // A file left by a crash must never block a later save, so every write gets its own name.
+            static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let unique = std::time::SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos());
+            let tmp = dir.join(format!(
+                ".{}-{unique}-{}-{}.saving",
+                std::process::id(),
+                WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+                name
+            ));
             let mut out = fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
@@ -210,6 +220,9 @@ fn isolated_storage() {
     assert_eq!(run(&dir, "read", name, "", t).unwrap(), save);
     let t = run(&dir, "write", name, save, t).unwrap().as_u64();
     let t = run(&dir, "rename", name, "B.json", t).unwrap().as_u64();
+    // A staging file left by an earlier crash must not block saving.
+    fs::write(dir.join(format!(".{}-C.json.saving", std::process::id())), "x").unwrap();
+    run(&dir, "write", "C.json", save, None).unwrap();
     run(&dir, "remove", "B.json", "", t).unwrap();
     assert_eq!(fs::read_dir(dir.join("Recovery")).unwrap().count(), 2);
     fs::remove_dir_all(dir).unwrap();

@@ -1,8 +1,13 @@
 name: Astral Ledger Discord announcements
 on:
   release:
-    types: [published]
+    types: [released]   # stable releases, including a prerelease promoted to stable
   workflow_dispatch:
+    inputs:
+      module_tag:
+        description: Send the announcement for this existing release again, such as v6.8.1 or foundry-v1.6.1. Leave empty for a preview that posts nothing.
+        type: string
+        required: false
   workflow_call:
     inputs:
       module_tag:
@@ -16,6 +21,10 @@ permissions: {}
 
 jobs:
   announce:
+    # An app release waits for a module being published, so its message always lists both.
+    concurrency:
+      group: ${{ github.event_name == 'release' && 'release-announcements' || format('announce-{0}', github.run_id) }}
+      cancel-in-progress: false
     if: inputs.module_tag || github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -79,11 +88,11 @@ jobs:
             }
             let r = event.release;
             if (env.MODULE_TAG) {
-              if (!/^foundry-v\d+\.\d+\.\d+$/.test(env.MODULE_TAG)) throw Error();
+              if (!/^(foundry-)?v\d+\.\d+\.\d+$/.test(env.MODULE_TAG)) throw Error();
               const res=await fetch('https://api.github.com/repos/HakVR/Astral-Ledger/releases/tags/'+env.MODULE_TAG);
               if(!res.ok) throw Error();
               r=await res.json();
-            } else if (event.action !== 'published' || !r || !/^(foundry-)?v\d+\.\d+\.\d+$/.test(r.tag_name)) return;
+            } else if (event.action !== 'released' || !r || !/^(foundry-)?v\d+\.\d+\.\d+$/.test(r.tag_name)) return;
             if(r.draft || r.prerelease) return;
             if (r.tag_name.startsWith('v') && !/^## Astral Ledger Foundry [—-] v/m.test(r.body||'')) {
               const list=await fetch('https://api.github.com/repos/HakVR/Astral-Ledger/releases?per_page=100');

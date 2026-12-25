@@ -1,6 +1,7 @@
 const fs=require('fs'),dir=__dirname+'/../Mockup/';
-let h=fs.readFileSync(dir+'Play.html','utf8');
-const sample=JSON.parse(fs.readFileSync(__dirname+'/../../test-characters/Sylvia-Lynx-character.json')).state;
+fs.mkdirSync(dir,{recursive:true});
+let h=fs.readFileSync(__dirname+'/fixtures/Play.html','utf8');
+const sample=JSON.parse(fs.readFileSync(__dirname+'/fixtures/sample-character.json')).state;
 function cut(a,b,t){const i=h.indexOf(a),j=h.indexOf(b,i+1);if(i<0||j<0)throw Error(a);h=h.slice(0,i)+t+h.slice(j)}
 cut('</style>','<header>',`
 main,header{max-width:1420px;width:95%}header{height:58px}header svg{width:32px}section{min-height:132px;padding:16px 25px;border-radius:12px}h1{font-size:36px}#sky{width:70%}

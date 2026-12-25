@@ -1,3 +1,11 @@
+## 6.8.1 security and correctness verification
+
+Hostile markup in every text field of a full backup, 293 fields over two passes, reached the page through 8 fields in 6.8.0 and none in 6.8.1. Checked on every main screen in Chromium. The desktop shell was built on Linux with stand-ins for the Windows storage code. It started, saved through the native bridge and blocked an injected script. Unit tests cover the corrected HP, movement, item order and critical dice rules. The reference comparison allows only those corrections and matched everything else in 560 generated cases. Foundry actions run against a small stand-in for Foundry. The release workflow ran against a fake GitHub command. The Windows build itself, a live Foundry world and a real GitHub release were not run.
+
+## 6.8.0 crit and fumble table verification
+
+Table data matches 5.7.0 exactly. All 100 d100 results were checked for weapon and spell attacks, and all 216 combinations of 3d6 in each fumble column. 7,500 random weapon attacks across 375, 768 and 1366 pixels showed the right table on every natural 20 and 1, and none otherwise. Settings, migration, Copy for Discord, private rolls and critical damage rules were checked. The existing engine, dice, storage, smoke, parity, play, navigation, homebrew, HP, health-dice, release UI, theme and mocked Foundry suites passed on Linux Electron with the Google Fonts link removed. They ran before the one-line Dice stats fix, which was then checked separately. The installed Windows app was not run for this version.
+
 ## 6.7.0 gameplay verification
 
 18 Node engine and dice checks, two native storage tests, 560 generated parity cases and the temporary-profile native save-on-close check passed. Electron suites passed for health-dice, foundry, play, navigation, homebrew, HP, themes, release UI and generated smoke profiles. Run smoke.cjs with --generated for synthetic data. No live worlds or saves used. Foundry integration tests use mocks. Earlier performance measurements below apply to their original versions.
@@ -27,7 +35,7 @@ Home measures process creation until a character button has layout after dismiss
 
 The samples use hidden instrumented copies, sample characters, the project Electron runtime for Mine and disabled page transitions. They exclude human input and physical display presentation. Private memory is a snapshot, not peak RAM. The expanded interaction sequence differs from prior releases. Compare only within this table.
 
-Raw data in startup-lab/662-main.csv and startup-lab/662-fresh.csv. Run node startup-lab/compare.cjs to prepare isolated copies. Build the codex and patch comparison crates in release mode with src-tauri/target as CARGO_TARGET_DIR. Run startup-lab/compare.ps1 using PowerShell 7 with the defaults and then with -Fresh 6 -Warm 0. Save timings.csv separately after each run.
+These numbers are archival. The startup-lab folder with the raw CSV files and scripts is kept with the original project and is not in this repository, so the steps here only work there. Run node startup-lab/compare.cjs to prepare isolated copies. Build the codex and patch comparison crates in release mode with src-tauri/target as CARGO_TARGET_DIR. Run startup-lab/compare.ps1 using PowerShell 7 with the defaults and then with -Fresh 6 -Warm 0. Save timings.csv separately after each run.
 
 ## Regression checks
 

@@ -1,6 +1,9 @@
 const fs=require('fs');
 process.chdir(__dirname+'/..');
-let h=fs.readFileSync('Astral-Ledger-6.0.0-alpha.3.html','utf8');
+// Uses the packaged page of the current version. Run node package.cjs first, or pass another page's path.
+const version=require('../src-tauri/tauri.conf.json').version;
+let h=fs.readFileSync(process.argv[2]||'Astral-Ledger-'+version+'.html','utf8').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/,'');
+fs.mkdirSync('Mockup',{recursive:true});
 const css=`
 :root[data-fam=discord] #tabs .tab{font:600 13px/1.25 'Segoe UI',sans-serif;letter-spacing:.02em;text-transform:none;gap:9px;border-radius:0;min-height:48px;border-bottom:0;box-shadow:none}
 :root[data-fam=discord] #tabs .tab[aria-selected=true]{color:#fff;background:#ffffff08;box-shadow:inset 0 -3px #50c580}
@@ -32,7 +35,7 @@ const css=`
 @media(max-width:900px){.sheet #ed-basics>.ed-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sheet .wz-steps{gap:3px}.sheet .wz-dot{padding:5px;gap:5px}}
 @media(max-width:700px){:root[data-fam=discord] #tabs .tab{font-size:11px;gap:4px;padding:5px 0}.sheet .ed-card{padding:15px}.sheet .dd-modes{gap:4px}.sheet .dd-mode{font-size:13px}.sheet .wz-nav button{min-width:70px;padding:7px 10px}.sheet .wz-modebar{gap:6px}.sheet .wz-steps{gap:0}.sheet .wz-dot{padding:3px}.sheet .ed-h{font-size:19px}.sheet #ed-basics>.ed-grid{grid-template-columns:1fr;gap:12px}}
 `;
-h=h.replace('</head>',()=>'<style>'+css+'</style></head>').replaceAll('window.localStorage','window.previewStore').replace('<script>function ledgerTheme',()=>`<script>window.previewStore=(()=>{const cache=new Map([['hsr-path-intensity-welcomed','1']]);return {getItem:k=>cache.get(k)??null,setItem:(k,v)=>cache.set(k,String(v)),removeItem:k=>cache.delete(k),key:i=>[...cache.keys()][i],get length(){return cache.size}}})();</script><script>function ledgerTheme`).replace('  showHome();\n}\nif(window.alDesktop?.ready)',`  setSkin('discord',true);hideHome();startCharacter(true,true);document.activeElement.blur();
+h=h.replace('</head>',()=>'<style>'+css+'</style></head>').replaceAll('window.localStorage','window.previewStore').replace('<script>function ledgerTheme',()=>`<script>window.previewStore=(()=>{const cache=new Map([['hsr-path-intensity-welcomed','1']]);return {getItem:k=>cache.get(k)??null,setItem:(k,v)=>cache.set(k,String(v)),removeItem:k=>cache.delete(k),key:i=>[...cache.keys()][i],get length(){return cache.size}}})();</script><script>function ledgerTheme`).replace("  animIn($('#hcList'));\n}\nif(window.alDesktop?.ready)",()=>`  setSkin('discord',true);hideHome();startCharacter(true,true);document.activeElement.blur();
   document.title='Astral Ledger · Creator preview · Unsaved';
 }\nif(window.alDesktop?.ready)`);
 if(!h.includes('Creator preview · Unsaved'))throw Error('preview init');

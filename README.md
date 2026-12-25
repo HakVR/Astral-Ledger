@@ -1,6 +1,22 @@
-# Astral Ledger 6.7.0
+# Astral Ledger 6.8.1
 
-This Windows x64 preview uses the campaign content from 5.6.0. The Windows app and browser page run the same Rust calculations through WebAssembly. Tauri handles the Windows window and file access. On first use the Windows app copies earlier preview records into SQLite. It leaves the original 5.6.0 Electron profile separate. It does not include the missing 5.7.0 tables.
+This Windows x64 preview uses the campaign content from 5.6.0. The Windows app and browser page run the same Rust calculations through WebAssembly. Tauri handles the Windows window and file access. On first use the Windows app copies earlier preview records into SQLite. It leaves the original 5.6.0 Electron profile separate. The critical hit and fumble tables from 5.7.0 are included from 6.8.0.
+
+## New in 6.8.1
+
+Security. Character files, backups and campaigns are checked on import, so hidden code in a shared file cannot run. The Windows app and the packaged page also block any script that did not ship with them.
+
+Saves. The character list is saved again if storage was full. Lists load past 200 rows and quantities past 9,999. A portrait stays with the character it was picked for. Closing warns when a character file could not be read. A deleted character whose file is locked does not return as a new one.
+
+Rules. Every level grants at least 1 HP. Monk and Barbarian movement checks worn armor instead of a typed AC. Magic items apply in a fixed order and Primal Champion no longer lowers a Belt of Giant Strength. Critical dice double up to 2,000. Background changes keep skills from other sources. Homebrew weapon training adds to typed proficiencies. Ammunition is added as a bundle with weight per piece. Characters on 2024 rules use the SRD 5.2 spells. Characters with low Constitution, and armored Monks or Barbarians, may show different numbers after updating.
+
+Foundry exports keep the sheet's AC and all damage dice, bonuses and types.
+
+## New in 6.8.0
+
+A natural 20 on an attack rolls d100 on the weapon or spell critical hit table. A natural 1 rolls 3d6 on the fumble table using the melee, ranged or spell column. The roll card shows the roll and result. Read all three tables in Rules > Crits & fumbles. Dice stats switches between the tables, the older random effects and Off. Anyone who had random effects on is moved to the tables once. Off stays off. Dice stats no longer stops loading after ten d20 rolls. The Foundry module still uses the random effects.
+
+The Disarm wording follows the DMG option, since the tables refer to it without including it. Magical Disarm is assumed to use a spell attack.
 
 ## New in 6.7.0
 
@@ -8,7 +24,7 @@ In Builder → Play, open Health & damage beside the pinned rolls or use the Max
 
 Dice options sets the character's critical damage rule. Private rolls on this device stay out of roll history, statistics and campaign logs. Copy for Discord writes text to the clipboard only. Pinned formulas can reroll selected faces once and explode maximum faces up to 20 times per die. These use pool rules rather than d20 check rules.
 
-Foundry export includes typed defenses, adjusted HP, injury notes and roll presets. Install the optional Path Intensity 1.6.0 module with https://raw.githubusercontent.com/HakVR/Astral-Ledger/main/foundry/module.json in Foundry Setup.
+Foundry export includes typed defenses, adjusted HP, injury notes and roll presets. Install the optional Path Intensity 1.6.1 module with https://github.com/HakVR/Astral-Ledger/releases/download/foundry-manifest/module.json in Foundry Setup.
 
 ## New in 6.6.2
 
@@ -40,7 +56,7 @@ In Builder, choose Creator and Guided. Settings, Class, Background, Species, Abi
 
 ## Try it
 
-1. On Windows 10 or 11 x64, close older previews. Extract the Setup ZIP and run Astral Ledger Setup 6.6.2.exe. If using the portable version, keep WebView2Loader.dll beside Astral Ledger Preview.exe. Microsoft Edge WebView2 Runtime is required.
+1. On Windows 10 or 11 x64, close older previews. Extract the Setup ZIP and run Astral Ledger Setup 6.8.1.exe. If using the portable version, keep WebView2Loader.dll beside Astral Ledger Preview.exe. Microsoft Edge WebView2 Runtime is required.
 2. Open Astral Ledger Preview.exe. The unsigned preview uses a separate roster. An empty profile starts with a sample character.
 3. To bring in 5.6.0 characters, use Load from file with a copy of an exported single character or an all-character backup. Avoid Foundry Actor files. Check your sheet, powers and counters before using it in play.
 4. Open Characters folder and choose Check now before closing if you need the latest JSON immediately. The folder defaults to Documents\Astral Ledger Preview\Characters. Changing the folder selects a parent for a dedicated preview subfolder.

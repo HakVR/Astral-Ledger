@@ -1,6 +1,6 @@
 [package]
 name="ledger"
-version="6.7.0"
+version="6.8.1"
 edition="2021"
 [lib]
 crate-type=["cdylib","rlib"]

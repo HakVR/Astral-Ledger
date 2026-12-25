@@ -89,11 +89,16 @@ pub fn derive(x: &V) -> V {
     for a in AB {
         let mut z = (n(&b["base"][a]) + n(&b["bonus"][a])).clamp(1, 30);
         z = z.max((z + n(&x["inc"][a])).min(20));
+        // Item bonuses, then the class bonus, then items that set a minimum score.
+        // Inventory order never matters and a Belt of Giant Strength keeps its full score.
         for f in items {
-            z = z.max((z + n(&f["inc"][a])).min(20)).max(n(&f["set"][a]))
+            z = z.max((z + n(&f["inc"][a])).min(20))
         }
         if lv("barbarian") >= 20 && matches!(a, "STR" | "CON") {
-            z = (z + 4).min(24)
+            z = z.max((z + 4).min(24))
+        }
+        for f in items {
+            z = z.max(n(&f["set"][a]))
         }
         score[a] = json!(z);
         mods[a] = json!((z - 10).div_euclid(2));
@@ -104,6 +109,8 @@ pub fn derive(x: &V) -> V {
     let mut pool = std::collections::BTreeMap::<i64, i64>::new();
     let (mut dice, mut dragon) = (0, 0);
     let (mut average_twice, mut possible) = (0, 0);
+    // HP from hit dice and Constitution. Every level grants at least 1.
+    let (mut gained, con_mod) = (0, m("CON"));
     let mut hit_sources = Vec::new();
     for r in arr(rows) {
         let hd = n(&r["hd"]);
@@ -116,8 +123,10 @@ pub fn derive(x: &V) -> V {
         };
         let fixed = first * hd + (count - first) * (hd / 2 + 1);
         dice += fixed;
-        possible += count * hd;
-        average_twice += first * 2 * hd + (count - first) * (hd + 1);
+        gained += first * (hd + con_mod).max(1) + (count - first) * (hd / 2 + 1 + con_mod).max(1);
+        possible += count * (hd + con_mod).max(1);
+        average_twice += first * (2 * (hd + con_mod)).max(2)
+            + (count - first) * (hd + 1 + 2 * con_mod).max(2);
         hit_sources.push(json!({"i":r["i"],"count":count,"hd":hd,"fixed":fixed,"first":first}));
         if r["key"] == "sorcerer" && r["sub"] == "Draconic Bloodline" {
             dragon += count
@@ -129,7 +138,7 @@ pub fn derive(x: &V) -> V {
         .map(|(d, c)| format!("{c}d{d}"))
         .collect::<Vec<_>>()
         .join(" + ");
-    let con = m("CON") * l;
+    let con = con_mod * l;
     let tough = n(&x["tough"]) * l;
     let feat_hp = if yes(&x["toughFeat"]) { 2 * l } else { 0 };
     let named_hp: i64 = arr(&x["hpSources"])
@@ -137,8 +146,8 @@ pub fn derive(x: &V) -> V {
         .map(|src| n(&src["amount"]) * if yes(&src["perLevel"]) { l } else { 1 })
         .sum();
     let bonus = con + tough + dragon + feat_hp + named_hp + n(&b["hpBonus"]);
-    let total = |base: i64| if l == 0 { 0 } else { l.max(base + bonus) };
-    let auto = total(dice);
+    let total = |base: i64| if l == 0 { 0 } else { l.max(base + bonus - con) };
+    let auto = total(gained);
     let potential = json!({"rows":hit_sources,"average":total(average_twice/2),"possible":total(possible),"feat":feat_hp,"named":named_hp,"bonus":bonus});
     let max = if b["hpMaxOverride"].is_number() {
         n(&b["hpMaxOverride"])
@@ -283,11 +292,11 @@ pub fn derive(x: &V) -> V {
         speed = (speed + suit).max(0);
         sn.push(format!("Space suit servos: {suit:+} ft").replace('-', "−"))
     }
-    if lv("barbarian") >= 5 {
+    if lv("barbarian") >= 5 && s(&worn[1]) != "heavy" {
         speed += 10;
         sn.push("Fast Movement +10".into())
     }
-    if monk >= 2 && !shield && !manual {
+    if monk >= 2 && !shield && !armor {
         let um = 10 + 5 * ((monk - 2) / 4).min(4);
         speed += um;
         sn.push(format!("Unarmored Movement +{um}"))

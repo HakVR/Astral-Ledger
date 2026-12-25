@@ -10,7 +10,23 @@ const history = actor => {
   const log=actor.getFlag(MOD,'playHistory');
   return Array.isArray(log)?log.filter(x=>equalHP(x?.before,x?.before)&&equalHP(x?.after,x?.after)).slice(0,20):[];
 };
-const pending = new WeakSet();
+// Actors with an HP write on its way. foreign holds what another owner saved in the meantime.
+const pending = new Map();
+/** Call for every actor update, so a change made at the same moment is never overwritten. */
+export function noteUpdate(actor,changed,userId) {
+  const mine=pending.get(actor);
+  if (!mine || userId===game.user.id || !foundry.utils.hasProperty(foundry.utils.expandObject(changed),'system.attributes.hp')) return;
+  mine.foreign={hp:health(actor),log:history(actor)};
+}
+const FIELDS=['amount','type','def','formula','reroll','explode','crit','private'];
+/** What is typed into the Play tab, so a redraw can put it back. */
+export function readPlay(root) {
+  if (!root.querySelector('[data-play="amount"]')) return null;
+  const out={values:{},focus:root.ownerDocument?.activeElement?.dataset?.play||''};
+  for (const k of FIELDS) { const el=root.querySelector('[data-play="'+k+'"]'); if (el) out.values[k]=el.type==='checkbox'?el.checked:el.value; }
+  out.result=root.querySelector('[data-play="result"]')?.textContent||'';
+  return out;
+}
 export function playHTML(actor,s) {
   if (!actor.isOwner) return '<p class="pi-muted">Only the actor owner or GM can open these controls.</p>';
   const hp=health(actor), d=s.d, log=history(actor);
@@ -45,9 +61,14 @@ export function playHTML(actor,s) {
   </div>`;
 }
 
-export function bindPlay(root,actor,s) {
+export function bindPlay(root,actor,s,keep) {
   if (!actor.isOwner) return;
   const get=k=>root.querySelector('[data-play="'+k+'"]');
+  if (keep) {
+    for (const [k,v] of Object.entries(keep.values)) { const el=get(k); if (!el) continue; if (typeof v==='boolean') el.checked=v; else el.value=v; }
+    get('result').textContent=keep.result;
+    if (keep.focus) get(keep.focus)?.focus?.();
+  }
   const preview=()=>{
     const type=get('type').value,amount=get('amount').valueAsNumber;
     get('def').disabled=type==='heal';
@@ -56,7 +77,7 @@ export function bindPlay(root,actor,s) {
     const label=[amount,type,mode===type?'':mode].filter(Boolean).join(' ');
     get('preview').textContent=after?label+' → '+format(after):'Enter 1 to 99,999 whole points.';
     get('apply').disabled=!after||equalHP(before,after);
-    return {before,after,label};
+    return {before,after,label,amount,mode};
   };
   let shown=preview();
   for(const k of ['amount','type','def']) get(k).oninput=()=>{shown=preview()};
@@ -67,12 +88,23 @@ export function bindPlay(root,actor,s) {
     if(!x?.after || !equalHP(health(actor),undo?x.after:shown.before) || (!undo&&!equalHP(x.after,shown.after))) {
       shown=preview(); return ui.notifications.warn('HP changed. Review again.');
     }
-    const hp=undo?x.before:x.after;
-    pending.add(actor);
+    const job={foreign:null}, typed=undo?null:get('amount').value;
+    const write=(hp,entries)=>actor.update({'system.attributes.hp.value':hp.value,'system.attributes.hp.temp':hp.temp,
+      ['flags.'+MOD+'.playHistory']:entries.slice(0,20)});
+    const entry=({before,after,label})=>({before,after,label});
+    pending.set(actor,job);
+    if(!undo) get('amount').value='1';   // applied once: start fresh so it isn't applied again by accident
     try {
-      await actor.update({'system.attributes.hp.value':hp.value,'system.attributes.hp.temp':hp.temp,
-        ['flags.'+MOD+'.playHistory']:undo?log.slice(1):[x,...log].slice(0,20)});
-    } finally { pending.delete(actor); }
+      await write(undo?x.before:x.after, undo?log.slice(1):[entry(x),...log]);
+      // Another owner's change reached the server first and this write replaced it. Put theirs back, then add this one on top.
+      for(let tries=0;job.foreign&&tries<5;tries++) {
+        const {hp,log:theirs}=job.foreign; job.foreign=null;
+        const after=undo?null:adjust(hp,x.amount,x.mode);
+        await write(after||hp, after?[entry({before:hp,after,label:x.label}),...theirs]:theirs);
+        if(undo) ui.notifications.warn('Someone else changed HP at the same time, so nothing was undone. Review again.');
+      }
+    } catch(e) { if(!undo) get('amount').value=typed; throw e; }
+    finally { pending.delete(actor); }
   }
   get('apply').onclick=()=>change(false);
   get('undo').onclick=()=>change(true);

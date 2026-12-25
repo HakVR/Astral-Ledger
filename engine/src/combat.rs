@@ -33,9 +33,9 @@ fn roll(expr: &str, critical: bool) -> V {
             it.next();
             let sides = digits(&mut it).parse::<i64>().unwrap_or(0);
             if sides > 0 && sides <= 1_000_000 {
-                let count = (first.parse::<usize>().unwrap_or(1).min(1000)
-                    * if critical { 2 } else { 1 })
-                .min(1000);
+                // Cap what was typed at 1000 dice. A critical may double that.
+                let count = first.parse::<usize>().unwrap_or(1).min(1000)
+                    * if critical { 2 } else { 1 };
                 if count == 0 {
                     continue;
                 }

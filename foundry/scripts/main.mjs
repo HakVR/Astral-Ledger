@@ -4,13 +4,22 @@ import { MOD, METHODS, SAVE_NAMES, readData, toFlag, fromAppFile, appFileCharact
   memAbilityOf, suitInfo, suitMishap, purseCb, CRIT_MODES, critPick, attackKindOf, critCard, speciesItems, SPECIES_KEYS, choiceOf, chorusExtras, wayMax, mawOf } from './logic.mjs';
 import { CHORUS_DIE } from './data.mjs';
 import { SPECIES_HSR } from './data.mjs';
-import { playHTML, bindPlay } from './play-ui.mjs';
+import { playHTML, bindPlay, readPlay, noteUpdate } from './play-ui.mjs';
 
 const ApplicationV2 = foundry.applications.api.ApplicationV2;
 const open = new Map();   // actor id -> open window
 
 /* ---------- Actor helpers ---------- */
-const dataOf = actor => readData(actor.getFlag(MOD, 'data'));
+// Rounding up needs the GM. A player can write to their own actor, so the approval lives in a world setting only a GM can change.
+const approvals = () => { const a = game.settings.get(MOD, 'approvals'); return a && typeof a === 'object' ? a : {}; };
+const approvalOf = id => { const v = approvals()[id]; return Number.isInteger(v) ? v : null; };
+async function setApproval(actor, value) {
+  if (!game.user.isGM || approvalOf(actor.id) === value) return;
+  const all = Object.assign({}, approvals());
+  if (value == null) delete all[actor.id]; else all[actor.id] = value;
+  await game.settings.set(MOD, 'approvals', all);
+}
+const dataOf = actor => Object.assign(readData(actor.getFlag(MOD, 'data')), { approvedFor: approvalOf(actor.id) });
 const saveData = (actor, d) => actor.setFlag(MOD, 'data', toFlag(d));
 function statsOf(actor) {
   const d = dataOf(actor), rows = classRows(actor);
@@ -27,13 +36,14 @@ function statsOf(actor) {
   const ws = ab.wis?.save, wisSave = typeof ws === 'number' ? ws : (ws && typeof ws.value === 'number' ? ws.value : mods.WIS);
   return { d, rows, c, eff, L: c.total, hdMax, hs: highestSlot(actor), memMod, pathMod: mod ?? 0, species, pathDC: mod == null ? null : 8 + prof + mod, pathAtk: mod == null ? null : prof + mod, mods, scores, prof, wisSave };
 }
-function highestSlot(actor) {   // highest spell slot level the actor has, counting pact slots
+function bestSlot(actor) {   // the highest spell slot the actor still has, counting pact slots
   const sp = actor.system?.spells || {};
-  let hi = 0;
-  for (let i = 1; i <= 9; i++) if ((sp['spell' + i]?.max ?? 0) > 0) hi = i;
-  if ((sp.pact?.max ?? 0) > 0) hi = Math.max(hi, sp.pact.level ?? 0);
-  return hi;
+  let best = { level: 0, key: '' };
+  for (let i = 1; i <= 9; i++) if ((sp['spell' + i]?.max ?? 0) > 0 && (sp['spell' + i].value ?? 0) > 0) best = { level: i, key: 'spell' + i };
+  if ((sp.pact?.max ?? 0) > 0 && (sp.pact.value ?? 0) > 0 && (sp.pact.level ?? 0) > best.level) best = { level: sp.pact.level, key: 'pact' };
+  return best;
 }
+const highestSlot = actor => bestSlot(actor).level;
 function hpOf(actor) {
   const hp = actor.system?.attributes?.hp || {};
   return { value: hp.value ?? 0, max: hp.effectiveMax ?? hp.max ?? 0, temp: hp.temp ?? 0 };
@@ -57,16 +67,17 @@ function languagesOf(actor) {
   const v = l.value instanceof Set ? [...l.value] : Array.isArray(l.value) ? l.value : [];
   return { keys: v, custom: l.custom || '' };
 }
-const highestElation = () => {   // AHA's initiative uses the highest Elation Intensity in the fight
-  const actors = game.combat ? game.combat.combatants.map(c => c.actor).filter(Boolean) : [];
-  return Math.max(0, ...actors.filter(a => dataOf(a).path === 'Elation').map(a => statsOf(a).eff));
-};
+const elationIn = combat => [...new Map((combat ? combat.combatants.map(c => c.actor) : []).filter(a => a && dataOf(a).path === 'Elation').map(a => [a.uuid ?? a.id, a])).values()];
+// AHA's initiative uses the highest Elation Intensity in the fight, and THEIR spell slot the lowest
+const highestElation = () => Math.max(0, ...elationIn(game.combat).map(a => statsOf(a).eff));
+const isDown = a => hpOf(a).value <= 0 || !!a.statuses?.has?.('unconscious');
 
 /* ---------- AHA ---------- */
 export async function rollAha(actor) {
   const { eff } = statsOf(actor);
   const roll = await new Roll('1d4').evaluate();
-  const text = ahaText(roll.total, eff, hpOf(actor).max);
+  const lowest = Math.min(eff, ...elationIn(game.combat).map(a => statsOf(a).eff).filter(n => n > 0));
+  const text = ahaText(roll.total, eff, hpOf(actor).max, lowest);
   await roll.toMessage({ speaker: { alias: 'AHA' }, flavor: `<div class="hsr-pi-chat"><b>AHA\u2019s turn</b><br>${esc(text)}</div>` });
   return roll;
 }
@@ -124,8 +135,9 @@ class PathIntensityApp extends ApplicationV2 {
   }
   _replaceHTML(result, content) {
     const old = content.querySelector('.pi-body'), keep = old && old.dataset.tab === this.tab ? old.scrollTop : 0;
+    const typed = this.tab === 'play' && old?.dataset.tab === 'play' ? readPlay(content) : null;
     content.innerHTML = result;
-    if (this.tab==='play') bindPlay(content,this.actor,statsOf(this.actor));
+    if (this.tab==='play') bindPlay(content,this.actor,statsOf(this.actor),typed);
     const body = content.querySelector('.pi-body');
     if (body) { body.dataset.tab = this.tab; body.scrollTop = keep; }
     content.querySelectorAll('[data-field]').forEach(el => el.addEventListener('change', ev => this.onField(ev)));
@@ -149,7 +161,7 @@ class PathIntensityApp extends ApplicationV2 {
     else if (f === 'suitOn') d.suit.on = el.checked;
     else if (f === 'suitPart') { d.suit.parts[el.dataset.key] = el.value; if (el.dataset.key === 'air' && d.suit.air != null) d.suit.air = Math.min(d.suit.air, suitInfo(d.suit).hours); }
     else if (f === 'scrap') d.suit.scrap[el.dataset.key] = Math.max(0, Math.min(99999, Math.floor(Number(el.value) || 0)));
-    else if (f === 'approve') { if (!game.user.isGM) return; const c = statsOf(this.actor).c; d.approvedFor = el.checked ? c.floor + 1 : null; }
+    else if (f === 'approve') { if (!game.user.isGM) return; const c = statsOf(this.actor).c; return setApproval(this.actor, el.checked ? c.floor + 1 : null); }
     else if (f === 'memBonus') d.memBonus = Math.max(-30, Math.min(30, Math.trunc(Number(el.value) || 0)));
     else d[f] = el.value;
     await saveData(this.actor, d);
@@ -174,22 +186,46 @@ class PathIntensityApp extends ApplicationV2 {
     if (!this.actor.isOwner) return;
     const actor = this.actor, key = this.speciesKey, made = speciesItems(key, this.speciesSub);
     if (!made) return;
-    const current = actor.items.filter(i => i.type === 'race');
+    // dnd5e changed how items store advancement, so match whichever this version uses
+    const field = globalThis.CONFIG?.Item?.dataModels?.race?.schema?.fields?.advancement;
+    if (field && foundry.data?.fields?.ArrayField && field instanceof foundry.data.fields.ArrayField) made.race.system.advancement = [];
+    const replaced = () => actor.items.filter(i => i.type === 'race' || i.getFlag(MOD, 'species'));
+    const current = actor.items.filter(i => i.type === 'race'), before = replaced().map(i => i.id).sort().join();
     if (current.length) {
       const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: 'Replace species' },
         content: `<p>${esc(actor.name)} already has the species <b>${esc(current[0].name)}</b>. Replace it with <b>${esc(made.race.name)}</b>?</p><p>Features added by an earlier species from this window are removed too.</p>` });
       if (!ok) return;
     }
-    const old = new Set(current.map(i => i.id).concat(actor.items.filter(i => i.getFlag(MOD, 'species')).map(i => i.id)));
+    const old = replaced();
+    if (old.map(i => i.id).sort().join() !== before) return ui.notifications.warn('This character\u2019s species changed while you were deciding. Nothing was replaced. Try again.');
+    // dnd5e allows one species at a time, so the old one has to go first. Keep a full copy to put back if anything fails.
+    const copy = old.map(i => i.toObject()), added = [];
+    const create = async list => {
+      const docs = await actor.createEmbeddedDocuments('Item', list);
+      added.push(...docs.map(i => i.id));
+      if (docs.length !== list.length) throw new Error('Foundry did not create every item');
+    };
     try {
-      if (old.size) await actor.deleteEmbeddedDocuments('Item', [...old]);
-      await actor.createEmbeddedDocuments('Item', [made.race]);
-      if (made.feats.length) await actor.createEmbeddedDocuments('Item', made.feats);
+      if (old.length) await actor.deleteEmbeddedDocuments('Item', old.map(i => i.id));
+      await create([made.race]);
+      if (made.feats.length) await create(made.feats);
       const up = {};
       for (const k of made.skills) if ((actor.system?.skills?.[k]?.value ?? 0) < 1) up[`system.skills.${k}.value`] = 1;
       if (Object.keys(up).length) await actor.update(up);
       ui.notifications.info(`${actor.name} is now ${/^[AEIOU]/i.test(made.race.name) ? 'an' : 'a'} ${made.race.name}. Traits are on the Features tab.`);
-    } catch (err) { console.error(err); ui.notifications.error('Couldn\u2019t add that species. See the console (F12) for details.'); }
+    } catch (err) {
+      console.error(err);
+      try {
+        const extra = added.filter(id => actor.items.get(id));
+        if (extra.length) await actor.deleteEmbeddedDocuments('Item', extra);
+        const missing = copy.filter(i => !actor.items.get(i._id));
+        if (missing.length) await actor.createEmbeddedDocuments('Item', missing, { keepId: true });
+        ui.notifications.error('Couldn\u2019t add that species, so the character was left as it was. See the console (F12) for details.');
+      } catch (undoErr) {
+        console.error('Species to put back by hand:', copy, undoErr);
+        ui.notifications.error('Couldn\u2019t add that species or put the old one back. Its data is in the console (F12).', { permanent: true });
+      }
+    }
   }
   static async onRes(ev, target) {
     if (!this.actor.isOwner) return;
@@ -229,6 +265,11 @@ class PathIntensityApp extends ApplicationV2 {
         pick = found[Number(idx)];
       }
       if (!pick) return;
+      const wanted = pick.data.approvedFor; pick.data.approvedFor = null;
+      const approve = async () => {
+        if (game.user.isGM) return setApproval(this.actor, wanted);
+        if (wanted != null && approvalOf(this.actor.id) !== wanted) ui.notifications.info('The file asks to round Intensity up. Your GM can approve that on the Overview tab.');
+      };
       if (pick.actor) {
         const full = await foundry.applications.api.DialogV2.confirm({
           window: { title: 'Import from Astral Ledger' },
@@ -239,14 +280,17 @@ class PathIntensityApp extends ApplicationV2 {
         if (full) {
           // Foundry 14 rejects a token missing newer settings (like depth), so start from this actor's own token and lay the file's over it
           const data = JSON.parse(JSON.stringify(pick.actor));
+          if (data.flags?.[MOD]?.data) data.flags[MOD].data.approvedFor = null;   // approval comes from the GM, not the file
           try { data.prototypeToken = foundry.utils.mergeObject(this.actor.prototypeToken.toObject(), data.prototypeToken || {}, { inplace: false }); }
           catch (err) { delete data.prototypeToken; }
           try { await this.actor.importFromJSON(JSON.stringify(data)); }
           catch (err) { console.error(err); return ui.notifications.error('Couldn\u2019t fill in the sheet from that file. See the console (F12) for details.'); }
+          await approve();
           return ui.notifications.info(`Imported ${pick.name}\u2019s whole character sheet and ${pathDisplay(pick.data)} from Astral Ledger.`);
         }
       }
       await saveData(this.actor, pick.data);
+      await approve();
       ui.notifications.info(`Imported ${pick.name}: ${pathDisplay(pick.data)} from Astral Ledger.${pick.actor ? '' : ' To fill in stats, classes and HP too, use a Foundry export from the app\u2019s Save tab and import that.'}`);
     });
     input.click();
@@ -278,8 +322,11 @@ class PathIntensityApp extends ApplicationV2 {
       case 'castle': { const gain = s.L + s.eff; r.castle = 0; await saveData(actor, d); await setTemp(actor, Math.max(hp.temp, gain));
         return say(actor, `uses <b>Castle</b>, swapping places with their memosprite. Both gain <b>${gain}</b> temporary HP.`); }
       case 'focusSwitch': { const n = r.focus || 0; r.focus = 0; await saveData(actor, d); return focusReset(actor, n, false); }
-      case 'preemptUse': { const n = cur('preempt'); if (!n) return; r.preempt = 0; r.focus = (r.focus || 0) + n; await saveData(actor, d);
-        return say(actor, `turns <b>${n} Preempt</b> into Focus.`); }
+      case 'preemptUse': { const n = cur('preempt'); if (!n) return; r.preempt = 0; r.focus = (r.focus || 0) + n;
+        const full = (list.find(v => v.k === 'focus') || {}).max === 6 && r.focus >= 6;   // a Chaser's Focus resets at 6
+        if (full) r.focus = 0;
+        await saveData(actor, d); await say(actor, `turns <b>${n} Preempt</b> into Focus.`);
+        return full ? focusReset(actor, 6, true) : null; }
       case 'damoclesCast': { if (cur('damocles') < 1) return; r.damocles = cur('damocles') - 1; r.blade = 3; await saveData(actor, d);
         return say(actor, `casts <b>Sword of Damocles</b>: 3 activations while concentrating. ${r.damocles} cast${r.damocles === 1 ? '' : 's'} left today.`); }
       case 'damoclesHit': { const left = Math.min(3, r.blade || 0); if (!left) return;
@@ -291,8 +338,11 @@ class PathIntensityApp extends ApplicationV2 {
         const now = hpOf(actor), fromTemp = Math.min(now.temp, roll.total), lost = Math.min(roll.total - fromTemp, Math.max(0, now.value - 1));
         r.blade = 0; await saveData(actor, d);
         return actor.update({ 'system.attributes.hp.temp': now.temp - fromTemp, 'system.attributes.hp.value': now.value - lost }); }
-      case 'crystallize': { if (!s.hs || cur('crystal') < 1) return; r.crystal = 0; r.amber = cur('amber') + s.hs * s.hs; await saveData(actor, d);
-        return say(actor, `uses <b>Crystallize</b>, spending a level ${s.hs} spell slot for <b>${s.hs * s.hs}</b> Amber. Anything over the maximum fades at the end of the turn.`); }
+      case 'crystallize': { const slot = bestSlot(actor); if (!slot.level || cur('crystal') < 1) return;
+        r.crystal = 0; r.amber = cur('amber') + slot.level * slot.level;
+        // the slot and the Amber change together, or not at all
+        await actor.update({ [`system.spells.${slot.key}.value`]: actor.system.spells[slot.key].value - 1, [`flags.${MOD}.data`]: toFlag(d) });
+        return say(actor, `uses <b>Crystallize</b>, spending a level ${slot.level} ${slot.key === 'pact' ? 'pact' : 'spell'} slot for <b>${slot.level * slot.level}</b> Amber. Anything over the maximum fades at the end of the turn.`); }
       case 'clarion': { if (cur('clarion') < 1) return; r.clarion = 0; await saveData(actor, d);
         const roll = await rollTo(actor, `${s.eff}d6`, '<b>Clarion Call</b>: temporary HP for you and each ally within 30 ft, plus +10 ft speed, immunity to surprise, and advantage on one attack roll and one save.');
         return setTemp(actor, Math.max(hpOf(actor).temp, roll.total)); }
@@ -354,26 +404,30 @@ class PathIntensityApp extends ApplicationV2 {
         return say(actor, 'casts <b>Resonate</b>, restoring one limited resource of an ally with their Mark or in their beacon. Every ally regains HP equal to their hit die\u2019s maximum \u00d7 their Intensity.'); }
       // Voracity
       case 'hungerTurn': {
-        const h = cur('hunger'), gulp = s.eff >= 4 && !!r.gulp, hz = s.eff >= 5 && !!r.horizonOn, nh = gulp ? h : Math.min(5, h + 1);
+        r.swallow = 0; const h = cur('hunger'), gulp = s.eff >= 4 && !!r.gulp, hz = s.eff >= 5 && !!r.horizonOn, nh = gulp ? h : Math.min(5, h + 1);
         r.hunger = nh; await saveData(actor, d);
         if (nh >= 5 && !hz) return rollTo(actor, `1d20 + ${s.wisSave}`, '<b>Starving</b>: DC 13 WIS save. On a failure, they must use their action to Maw the nearest creature they can see, friend or foe.');
         return say(actor, `starts their turn at <b>${nh} Hunger</b>${gulp ? ', held there while a creature is inside them' : ''}${hz ? '. <b>Event Horizon</b>: enemies within 30 ft make their STR save' : ''}.`); }
       case 'mawHit': { const mw = mawOf(d, s.eff, resX(s)); return rollTo(actor, `1d20 + ${mw.hit}`, `<b>Maw</b> attack (${mw.ab})`); }
       case 'mawDmg': { const mw = mawOf(d, s.eff, resX(s)), h = cur('hunger');
         return rollTo(actor, `1d${mw.die}[piercing] + ${mw.mod}${h ? ` + ${h}[Hunger]` : ''}`, `<b>Maw</b> damage, magical${h ? `, with ${h} Hunger` : ''}`); }
-      case 'feed': { const h = cur('hunger'); if (h < 1) return;
+      case 'feedBullet':   // Bite the Bullet stopped all the damage, so this works even at Hunger 0
+      case 'feed': { const h = cur('hunger'); if (id === 'feedBullet' ? !r.swallow : h < 1) return;
+        r.swallow = 0;
         const gain = h + s.eff, hz = s.eff >= 5 && !!r.horizonOn, ap = s.eff >= 2 ? choiceOf(d, 'appetite') : '', healed = ap === 'flesh' ? Math.max(0, s.eff + s.pathMod) : 0;
         if (!hz) r.hunger = 0; await saveData(actor, d); await setTemp(actor, Math.max(hp.temp, gain)); if (healed) await heal(actor, healed);
         return say(actor, `<b>Feeds</b>: ${gain} temporary HP${healed ? ` and ${healed} HP back (Appetite for Flesh)` : ''}. ${hz ? 'Event Horizon keeps their Hunger up.' : 'Hunger back to 0.'}${s.eff >= 2 ? ' They can Taste it.' : ''}` +
           (ap === 'fear' ? ` Creatures of their choice within 10 ft that see them make a WIS save${s.pathDC != null ? ` (DC ${s.pathDC})` : ''} or are frightened.` : ap === 'magic' ? ` If it was concentrating on a spell of level ${s.eff} or lower, that spell ends.` : '')); }
       case 'hungerSpell': r.hunger = Math.min(5, cur('hunger') + 1); await saveData(actor, d); return say(actor, 'shrugs off a spell. <b>Appetite for Magic</b>: Hunger +1.');
       case 'hungerClear': r.hunger = 0; await saveData(actor, d); return say(actor, 'lets their <b>Hunger</b> settle to 0. Combat is over.');
-      case 'bite': { if (cur('bite') < 1) return; r.bite = cur('bite') - 1; await saveData(actor, d);
+      case 'bite': { if (cur('bite') < 1) return; r.bite = cur('bite') - 1; r.swallow = 1; await saveData(actor, d);
         return rollTo(actor, `1d10 + ${s.eff + s.pathMod}`, '<b>Bite the Bullet</b>: damage taken from the ranged attack drops by this much. At 0, they swallow the shot and can Feed on the attacker, even at Hunger 0.'); }
       case 'consume': { if (cur('consume') < 1) return; r.consume = cur('consume') - 1; await saveData(actor, d);
         return say(actor, `casts <b>Consume Magic</b>. A spell of level ${s.eff} or lower on what they bite or touch ends, and they gain temporary HP equal to 3 \u00d7 its level.`); }
-      case 'devour': { if (cur('devour') < 1) return; r.devour = 0; r.gulp = 1; await saveData(actor, d);
+      case 'devour': { if (cur('devour') < 1) return; r.devour = 0; r.devouring = 1; await saveData(actor, d);
         return say(actor, `casts <b>Devour Whole</b>. The creature makes a STR save${s.pathDC != null ? ` (DC ${s.pathDC})` : ''} or is swallowed: blinded, restrained and taking 3d6 acid each turn.`); }
+      case 'gulpIn': if (!r.devouring) return; r.devouring = 0; r.gulp = 1; await saveData(actor, d); return say(actor, 'swallows the creature whole. Their Hunger holds while it\u2019s inside.');
+      case 'gulpMiss': if (!r.devouring) return; r.devouring = 0; await saveData(actor, d); return say(actor, 'misses the meal: the creature saved against <b>Devour Whole</b>.');
       case 'gulpAcid': return rollTo(actor, '3d6[acid]', '<b>Devour Whole</b>: acid for the creature inside.');
       case 'gulpOut': r.gulp = 0; await saveData(actor, d); return say(actor, 'lets the swallowed creature out, prone within 5 ft.');
       case 'horizon': { if (cur('horizon') < 1) return; r.horizon = 0; r.horizonOn = 1; r.hunger = 5; await saveData(actor, d);
@@ -416,6 +470,8 @@ Hooks.once('init', () => {
     scope: 'world', config: true, type: Number, default: 2, range: { min: 1, max: 5, step: 1 },
     onChange: () => open.forEach(app => app.render())
   });
+  game.settings.register(MOD, 'approvals', { scope: 'world', config: false, type: Object, default: {}, onChange: () => open.forEach(app => app.render()) });
+  game.settings.register(MOD, 'approvalsMoved', { scope: 'world', config: false, type: Boolean, default: false });
   game.settings.register(MOD, 'ahaAuto', {
     name: 'Roll AHA\u2019s turn automatically', hint: 'When AHA\u2019s turn comes up in the combat tracker, roll its d4 and post the result to chat.',
     scope: 'world', config: true, type: Boolean, default: true
@@ -429,6 +485,15 @@ Hooks.once('init', () => {
     scope: 'world', config: true, type: Boolean, default: true
   });
   game.modules.get(MOD).api = { open: openPath, rollAha, stats: statsOf, speciesItems };
+});
+
+// Approvals used to sit on the actor. Move them once, so nobody loses one their GM already gave.
+Hooks.once('ready', async () => {
+  if (!game.users.activeGM?.isSelf || game.settings.get(MOD, 'approvalsMoved')) return;
+  const all = Object.assign({}, approvals());
+  for (const actor of game.actors) { const v = readData(actor.getFlag(MOD, 'data')).approvedFor; if (Number.isInteger(v) && !(actor.id in all)) all[actor.id] = v; }
+  await game.settings.set(MOD, 'approvals', all);
+  await game.settings.set(MOD, 'approvalsMoved', true);
 });
 
 // A "Path Intensity" button on character sheets (ApplicationV2 sheets, Foundry v13 and newer)
@@ -457,7 +522,7 @@ Hooks.on('getActorContextOptions', (app, options) => { options.push(ctxEntry); }
 Hooks.on('getActorDirectoryEntryContext', (html, options) => { options.push(ctxEntry); });
 
 // Keep the window up to date
-Hooks.on('updateActor', actor => rerender(actor));
+Hooks.on('updateActor', (actor, changed, options, userId) => { noteUpdate(actor, changed, userId); rerender(actor); });
 ['createItem', 'updateItem', 'deleteItem'].forEach(h => Hooks.on(h, item => { if (item.parent?.documentName === 'Actor' && item.type === 'class') rerender(item.parent); }));
 
 // Rests from the dnd5e sheet reset Path resources
@@ -478,11 +543,21 @@ Hooks.on('dnd5e.rollInitiative', actor => {
 
 // AHA rolls on THEIR turn (one GM client does the rolling)
 Hooks.on('updateCombat', (combat, changed) => {
-  if (!('turn' in changed || 'round' in changed)) return;
-  if (!game.settings.get(MOD, 'ahaAuto') || !game.users.activeGM?.isSelf) return;
+  if (!('turn' in changed || 'round' in changed) || !game.users.activeGM?.isSelf) return;
+  // Amber over the maximum (from Crystallize) fades when that character's turn ends
+  const ended = combat.combatants.get?.(combat.previous?.combatantId)?.actor;
+  if (ended && ended.type === 'character') {
+    const s = statsOf(ended);
+    if (s.d.path === 'Preservation' && s.d.res.amber > s.L * 2) { s.d.res.amber = s.L * 2; saveData(ended, s.d); }
+  }
+  if (!game.settings.get(MOD, 'ahaAuto')) return;
   const cb = combat.combatant, owner = cb && cb.getFlag(MOD, 'aha');
   const actor = owner && game.actors.get(owner);
-  if (actor) rollAha(actor);
+  if (!actor) return;
+  // AHA does nothing while every Elation Pathstrider in the fight is unconscious
+  const present = elationIn(combat).filter(a => a.id !== undefined), crew = present.length ? present : [actor];
+  if (crew.every(isDown)) return ui.notifications.info('AHA\u2019s turn is skipped: every Elation Pathstrider is unconscious.');
+  rollAha(actor);
 });
 
 // Critical hit and fumble effects on dnd5e attack rolls (posted by the client that rolled)

@@ -2,6 +2,19 @@
 
 Brings the Honkai: Star Rail Path system from **Astral Ledger** into Foundry VTT, for the D&D 5e system.
 
+## 1.6.1 · Fixes
+
+- Resource counters from an actor or imported file are read as plain numbers, so they cannot put code in another player's window.
+- Only a GM can approve rounding Intensity up. The approval is stored in the world. Existing approvals move over once. An imported file can no longer approve itself.
+- Changing species puts the old species back if anything fails.
+- Two owners changing HP at the same moment keep both changes.
+- What you typed in Play stays when the actor updates.
+- Crystallize needs an unspent spell slot and spends it. Amber over the maximum fades when that character's turn ends in combat.
+- Preempt that brings a Chaser to 6 Focus resets it and uses Endurance Chaser.
+- After Bite the Bullet, a button lets you Feed at Hunger 0.
+- Devour Whole asks whether the target failed its save before it counts as swallowed.
+- AHA uses the lowest Elation Intensity in the fight for its spell slot and skips its automatic turn while every Elation Pathstrider is down.
+
 ## 1.6.0 · Play
 
 The new **Play** tab previews healing and damage before changing an owned actor. Choose a damage type and check the defense. Automatic mode checks the actor's matching damage traits first and uses the imported Ledger defense if none match. Override it for conditional effects. Temporary HP absorbs damage first. The tab records up to 20 changes on the actor and allows reversal of the latest change while the HP totals still match. Undo affects HP and temporary HP only. It cannot recall messages or reverse unrelated effects. Imported injuries and maximum HP reductions are shown as notes so existing adjustments are never applied twice.
@@ -33,7 +46,7 @@ Rules text comes from the "HSR DND reference book2". Paths with written powers: 
 
 In Foundry Setup, open Add-on Modules, choose Install Module and paste this Manifest URL.
 
-https://raw.githubusercontent.com/HakVR/Astral-Ledger/main/foundry/module.json
+https://github.com/HakVR/Astral-Ledger/releases/download/foundry-manifest/module.json
 
 
 **From the zip**

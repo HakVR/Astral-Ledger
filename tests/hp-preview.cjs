@@ -18,7 +18,7 @@ async function exercise(){
  click('#manageHp');click('#hpTough');set('#hpOverride',144);
  const r=hpPreviewUpdate(),d=derived(lastCalc,r);
  check(d.hpDice===63&&d.conHP===24&&d.potential.feat===24&&d.autoMax===111&&d.potential.average===105&&d.potential.possible===144&&d.hpMax===144,JSON.stringify([r,d.hpDice,d.conHP,d.potential]));
- return 'PASS';click('[data-hpclose]');check(!b.hpMaxOverride&&b.hpTemp===6,'cancel');
+ click('[data-hpclose]');check(!b.hpMaxOverride&&b.hpTemp===6,'cancel');
  click('#manageHp');click('#hpTough');set('#hpExtra',4);set('#hpOverride',144);click('#hpSourceAdd');set('.hp-source input','Aura');set('.hp-source input[type=number]',2);set('.hp-source select','Per level');click('#hpForm button[type=submit]');
  check(b.hpMaxOverride===144&&lastDerived.autoMax===139&&b.hpTemp===6,'apply '+lastDerived.autoMax);
  click('#manageHp');set('#hpOverride','');click('#hpForm button[type=submit]');check(lastDerived.hpMax===139,'clear');
@@ -48,7 +48,7 @@ app.whenReady().then(async()=>{
  const result=await win.webContents.executeJavaScript('play().catch(e=>e.stack)');
  if(!result.startsWith('PASS'))throw Error(result);
  console.log(result);
- await new Promise(r=>setTimeout(r,650));const im=await win.webContents.capturePage();fs.writeFileSync(path.resolve(__dirname,'../hp'+width+'.png'),im.crop({x:width>500?420:0,y:0,width:width>500?526:im.getSize().width,height:im.getSize().height}).toPNG());win.destroy();continue;const raw=await win.webContents.executeJavaScript('testBackup');
+ await new Promise(r=>setTimeout(r,650));const im=await win.webContents.capturePage();fs.writeFileSync(path.resolve(__dirname,'../hp'+width+'.png'),im.crop({x:width>500?420:0,y:0,width:width>500?526:im.getSize().width,height:im.getSize().height}).toPNG());const raw=await win.webContents.executeJavaScript('testBackup');
  const fresh=new BrowserWindow({...opts,webPreferences:{...opts.webPreferences,partition:'restore'+width}});
  await fresh.loadFile(page);
  const actual=await fresh.webContents.executeJavaScript('restoreTest('+JSON.stringify(raw)+')');

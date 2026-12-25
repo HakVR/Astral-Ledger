@@ -34,6 +34,7 @@ Function .onInit
   ${EndIf}
   ReadRegStr $0 HKLM "${WV}" "pv"
   ${If} $0 == ""
+  ${OrIf} $0 == "0.0.0.0"
     ReadRegStr $0 HKCU "${WV}" "pv"
   ${EndIf}
   ${If} $0 == ""

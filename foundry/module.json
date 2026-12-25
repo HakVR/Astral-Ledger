@@ -2,7 +2,7 @@
   "id": "hsr-path-intensity",
   "title": "Astral Ledger: Path Intensity for Foundry",
   "description": "<p>Brings the Path system from Astral Ledger into Foundry. Works out each character's Path Intensity from their class levels, shows every Path power tier with your choices, tracks Path resources like Amber, Focus, Nodes, AHA, Wayfinder points and Hunger, rolls Memoria Manipulation, gives characters the Star Rail species, tracks the Modular Space Suit, posts crit and fumble effects, resets resources on rests, and posts Path rolls to chat. The Play tab adds typed damage, healing, undo, private rolls and imported quick rolls.</p><p>A fan-made tool. Honkai: Star Rail belongs to HoYoverse and D&amp;D to Wizards of the Coast; this isn't affiliated with either.</p>",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "authors": [
     {
       "name": "Astral Ledger"
@@ -39,6 +39,6 @@
   ],
   "readme": "README.md",
   "url": "https://github.com/HakVR/Astral-Ledger/tree/main/foundry",
-  "manifest": "https://raw.githubusercontent.com/HakVR/Astral-Ledger/main/foundry/module.json",
-  "download": "https://github.com/HakVR/Astral-Ledger/releases/download/foundry-v1.6.0/hsr-path-intensity.zip"
+  "manifest": "https://github.com/HakVR/Astral-Ledger/releases/download/foundry-manifest/module.json",
+  "download": "https://github.com/HakVR/Astral-Ledger/releases/download/foundry-v1.6.1/hsr-path-intensity.zip"
 }

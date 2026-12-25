@@ -39,7 +39,10 @@ export function readData(flag) {
     if (v && typeof v === 'object') { for (const [k2, v2] of Object.entries(v)) if (typeof v2 === 'string') d.choices[`${k}.${k2}`] = v2; }
     else if (typeof v === 'string') d.choices[k] = v;
   }
-  if (flag.res && typeof flag.res === 'object') d.res = Object.assign({}, flag.res);
+  // Counters go into the window's HTML for everyone who can view the actor, so keep plain numbers only. null means "back to full".
+  if (flag.res && typeof flag.res === 'object') for (const [k, v] of Object.entries(flag.res)) {
+    if (/^[a-zA-Z]{1,20}$/.test(k) && (v === null || (typeof v === 'number' && Number.isFinite(v)))) d.res[k] = v === null ? null : Math.max(0, Math.min(99999, Math.trunc(v)));
+  }
   d.suit = cleanSuit(flag.suit);
   return d;
 }
@@ -155,7 +158,7 @@ export function resources(d, eff, L, hdMax, hs = 0, x = {}) {
           spend('bastion', 'Bastion Maker', 1, 4), spend('encase', 'Encase', 3, 5), spend('encaseKeep', 'Maintain Encase', 2, 5)) });
     if (eff >= 4) {
       const ccur = r.crystal ?? 1;
-      out.push({ k: 'crystal', name: 'Crystallize', note: hs ? `Once per short rest, spend a spell slot to make Amber. Your highest slot (level ${hs}) makes ${hs * hs}. Extra Amber fades at the end of your turn.` : 'Once per short rest, spend a spell slot to make Amber. This character has no spell slots.', max: 1, cur: ccur,
+      out.push({ k: 'crystal', name: 'Crystallize', note: hs ? `Once per short rest, spend a spell slot to make Amber. Your highest slot left (level ${hs}) makes ${hs * hs}. Extra Amber fades at the end of your turn.` : 'Once per short rest, spend a spell slot to make Amber. This character has no spell slots left.', max: 1, cur: ccur,
         acts: [{ id: 'crystallize', label: hs ? `Crystallize: +${hs * hs} Amber` : 'Crystallize', off: !hs || ccur < 1 }] });
     }
   }
@@ -287,7 +290,8 @@ export function resources(d, eff, L, hdMax, hs = 0, x = {}) {
     if (eff >= 3) {
       const pm = Number(x.pathMod) || 0, bc = Math.min(eff, r.bite ?? eff), cc = Math.min(eff, r.consume ?? eff);
       out.push({ k: 'bite', name: 'Bite the Bullet', note: `Reaction when a ranged attack hits you. ${eff} per long rest.`, max: eff, cur: bc,
-        acts: [{ id: 'bite', label: `Bite the Bullet: reduce by 1d10 ${sign(eff + pm)}`, off: bc < 1 }] });
+        acts: [{ id: 'bite', label: `Bite the Bullet: reduce by 1d10 ${sign(eff + pm)}`, off: bc < 1 }]
+          .concat(r.swallow ? [{ id: 'feedBullet', label: `Damage hit 0: Feed on the attacker (+${h + eff} temp HP)` }] : []) });
       out.push({ k: 'consume', name: 'Consume Magic', note: `Ends a spell of level ${eff} or lower. ${eff} per long rest.`, max: eff, cur: cc,
         acts: [{ id: 'consume', label: 'Consume Magic', off: cc < 1 }] });
     }
@@ -295,7 +299,8 @@ export function resources(d, eff, L, hdMax, hs = 0, x = {}) {
       const dcur = r.devour ?? 1;
       out.push({ k: 'devour', name: gulp ? 'Devour Whole: a creature is inside you' : 'Devour Whole', max: 1, cur: dcur,
         note: gulp ? 'It takes 3d6 acid at the start of each of your turns. If it deals 20+ to you in one turn, DC 15 CON save or spit it out.' : 'Once per long rest. STR save against your Path DC, or you swallow it.',
-        acts: gulp ? [{ id: 'gulpAcid', label: 'Its acid damage (3d6)' }, { id: 'gulpOut', label: 'It\u2019s out' }] : [{ id: 'devour', label: 'Devour Whole', off: dcur < 1 }] });
+        acts: gulp ? [{ id: 'gulpAcid', label: 'Its acid damage (3d6)' }, { id: 'gulpOut', label: 'It\u2019s out' }]
+          : r.devouring ? [{ id: 'gulpIn', label: 'It failed the save: swallowed' }, { id: 'gulpMiss', label: 'It saved' }] : [{ id: 'devour', label: 'Devour Whole', off: dcur < 1 }] });
     }
     if (eff >= 5) {
       const hc = r.horizon ?? 1;
@@ -331,19 +336,20 @@ export function chorusExtras(n, I, tempo) {
 export function afterRest(d, kind, eff, L) {
   const res = Object.assign({}, d.res || {});
   ['amber', 'lux', 'captive', 'crystal', 'worldrem', 'clarion', 'disguise', 'eword'].forEach(k => { res[k] = null; });
-  res.focus = 0; res.preempt = 0; res.blade = 0; res.ruin = 0; res.hunger = 0; res.gulp = 0; res.horizonOn = 0;
+  res.focus = 0; res.preempt = 0; res.blade = 0; res.ruin = 0; res.hunger = 0; res.gulp = 0; res.horizonOn = 0; res.swallow = 0; res.devouring = 0;
   if (kind === 'long') ['endure', 'damocles', 'arbiter', 'starcall', 'castle', 'immolate', 'interrupt', 'slash', 'surge', 'stock', 'chorus', 'undying', 'annihil',
     'way', 'onward', 'resonate', 'bite', 'consume', 'devour', 'horizon'].forEach(k => { res[k] = null; });
   if (d.path === 'Erudition' && eff) { const carry = L + eff; res.nodes = Math.min(carry, (res.nodes ?? Math.min(L, carry)) + L); }
   return res;
 }
-export function ahaText(n, I, hpMax) {
+/** I is this character's Intensity. lowest is the lowest Elation Intensity in the fight, which sets AHA's spell slot. */
+export function ahaText(n, I, hpMax, lowest = I) {
   const cap = Math.ceil((hpMax || 0) * 0.1), mine = cap ? Math.min(I * I, cap) : I * I;
   return {
     1: 'Hehe, AHA is feeling lazy this turn. No action is taken.',
     2: 'AHA deals damage to every enemy of the Elation Pathstriders on the field. The GM sets how much.',
     3: `Every ally of the Elation Pathstriders gains ${I * I} temporary HP, up to 10% of each one\u2019s max HP (${mine} for this character).`,
-    4: `AHA casts a random spell on THEIR Pathstriders, using a level ${Math.min(9, I)} slot (the lowest Elation Intensity in the party). Concentration lasts until AHA\u2019s next turn.`
+    4: `AHA casts a random spell on THEIR Pathstriders, using a level ${Math.min(9, lowest)} slot (the lowest Elation Intensity in the party). Concentration lasts until AHA\u2019s next turn.`
   }[n];
 }
 

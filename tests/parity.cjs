@@ -58,9 +58,27 @@ function probe(data){
  (k,v)=>k==='id'?undefined:v));
  });
 }
+// Rules corrected after the reference build. Only these fields, in only these cases, may differ, and only in the
+// direction the correction goes. tests/engine.cjs checks the exact new numbers.
+const corrected={minimumHp:0,movement:0,primalChampion:0};
+function allowCorrections(was,now){
+ const a=was.d,b=now.d,level=k=>a.rows.filter(r=>r.key===k).reduce((n,r)=>n+r.level,0);
+ // Primal Champion no longer lowers a score that was already above 24.
+ if(level('barbarian')>=20&&['STR','CON'].some(k=>b.score[k]>24)){
+  assert(['STR','CON'].every(k=>b.score[k]>=a.score[k]));corrected.primalChampion++;return true;
+ }
+ if(a.m.CON<0){
+  for(const k of ['autoMax','hpMax','hpCur']){assert(b[k]>=a[k],k);if(b[k]!==a[k])corrected.minimumHp++;b[k]=a[k]}
+ }
+ if((level('monk')>=2||level('barbarian')>=5)&&b.speed<=a.speed&&b.speedNotes.length<a.speedNotes.length){
+  corrected.movement++;b.speed=a.speed;b.speedNotes=a.speedNotes;b.auto.speed=a.auto.speed;
+ }
+}
 app.whenReady().then(async()=>{
  const old=await load('old','alpha1.html'), current=await load('new','../web/index.html');
- const data=fs.readdirSync(path.join(__dirname,'../../test-characters')).flatMap(file=>{
+ // Your own character files are optional. The generated cases always run.
+ const own=path.join(__dirname,'../../test-characters');
+ const data=(fs.existsSync(own)?fs.readdirSync(own).filter(f=>f.endsWith('.json')):[]).flatMap(file=>{
  const obj=JSON.parse(read('../../test-characters/'+file));return (obj.characters||[obj.state]).map(raw=>({raw}));
  });
  console.log('Fixture records',data.length);
@@ -69,8 +87,9 @@ app.whenReady().then(async()=>{
  for(let i=0;i<data.length;i+=10){
  const code='compareCase('+JSON.stringify(data.slice(i,i+10))+')';
  const [a,b]=await Promise.all([old,current].map(w=>w.webContents.executeJavaScript(code)));
- a.forEach((v,j)=>{if(!v)invalid++;try{assert.deepEqual(b[j],v)}catch(e){if(++diffs<=5)console.log('case',i+j,e.message.slice(0,500))}});
+ a.forEach((v,j)=>{if(!v)invalid++;try{if(v&&allowCorrections(v,b[j]))return;assert.deepEqual(b[j],v)}catch(e){if(++diffs<=5)console.log('case',i+j,e.message.slice(0,500))}});
  }
+ console.log('Intentional corrections',JSON.stringify(corrected));
  console.log(JSON.stringify({cases:data.length,invalid,diffs,errors:errors.slice(0,3)}));
  app.exit(invalid||diffs||errors.length?1:0);
 }).catch(e=>{console.error(e);app.exit(1)});

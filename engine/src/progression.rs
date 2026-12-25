@@ -187,7 +187,15 @@ pub fn run(op: &str, x: &V) -> V {
                 _ => average,
             };
             let level = l + 1;
-            json!({"level":level,"bonus":n(&x["bonus"])+roll-average,"sub":level>=n(&x["sub"]),"asi":arr(&x["asi"]).iter().any(|a|n(a)==level)})
+            // Each level grants at least 1 HP. Store the difference between the real gains.
+            let gain = |v: i64| {
+                if x["con"].is_number() {
+                    (v + n(&x["con"])).max(1)
+                } else {
+                    v
+                }
+            };
+            json!({"level":level,"bonus":n(&x["bonus"])+gain(roll)-gain(average),"sub":level>=n(&x["sub"]),"asi":arr(&x["asi"]).iter().any(|a|n(a)==level)})
         }
         "lineage" => {
             let amounts: &[i64] = match s(&x["mode"]) {
