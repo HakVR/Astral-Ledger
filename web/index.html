@@ -10843,8 +10843,8 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
   // Character files: save everything, load it back
   const FILE_APP = 'path-intensity-calculator';
   let pendingLoad = null, downloadsP = null;
-  // Running as its own page or installed app (not inside claude.ai): a normal browser download works
-  const STANDALONE = !(window.claude && typeof window.claude.use === 'function') && window.self === window.top;
+  // Running as its own page or installed app, not embedded in another page: a normal browser download works
+  const STANDALONE = window.self === window.top;
   const browserDownloads = {
     save: async ({ filename, data }) => {
       const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: 'application/json' }));
@@ -10855,11 +10855,7 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#1d1b
     }
   };
   function getDownloads() {
-    if (!downloadsP) {
-      downloadsP = (window.claude && typeof window.claude.use === 'function')
-        ? window.claude.use('downloads').catch(() => null)
-        : Promise.resolve(STANDALONE ? browserDownloads : null);
-    }
+    if (!downloadsP) downloadsP = Promise.resolve(STANDALONE ? browserDownloads : null);
     return downloadsP;
   }
   function saveText() {

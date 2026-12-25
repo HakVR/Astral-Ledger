@@ -16,7 +16,7 @@ Table data matches 5.7.0 exactly. All 100 d100 results were checked for weapon a
 
 45 launches of isolated test builds. Each version had nine fresh profiles and six repeat launches. The order rotated each round. Times are medians in milliseconds. Memory is private committed memory across the process tree in MiB, sampled 950 ms after launch during the repeat runs.
 
-| Measurement | Mine 5.6.0 | Codex 6.6.1 | Patch 6.6.2 |
+| Measurement | Mine 5.6.0 | Release 6.6.1 | Patch 6.6.2 |
 |---|---:|---:|---:|
 | Fresh Home | 408.5 | 710.3 | 719.1 |
 | Repeat Home | 311.9 | 357.3 | 340.4 |
@@ -35,7 +35,7 @@ Home measures process creation until a character button has layout after dismiss
 
 The samples use hidden instrumented copies, sample characters, the project Electron runtime for Mine and disabled page transitions. They exclude human input and physical display presentation. Private memory is a snapshot, not peak RAM. The expanded interaction sequence differs from prior releases. Compare only within this table.
 
-These numbers are archival. The startup-lab folder with the raw CSV files and scripts is kept with the original project and is not in this repository, so the steps here only work there. Run node startup-lab/compare.cjs to prepare isolated copies. Build the codex and patch comparison crates in release mode with src-tauri/target as CARGO_TARGET_DIR. Run startup-lab/compare.ps1 using PowerShell 7 with the defaults and then with -Fresh 6 -Warm 0. Save timings.csv separately after each run.
+These numbers are archival. The startup-lab folder with the raw CSV files and scripts is kept with the original project and is not in this repository, so the steps here only work there. Run node startup-lab/compare.cjs to prepare isolated copies. Build the comparison crates in release mode with src-tauri/target as CARGO_TARGET_DIR. Run startup-lab/compare.ps1 using PowerShell 7 with the defaults and then with -Fresh 6 -Warm 0. Save timings.csv separately after each run.
 
 ## Regression checks
 
